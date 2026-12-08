@@ -162,7 +162,7 @@ CREG = "https://gestornormativo.creg.gov.co/gestor/entorno/"
 def resoluciones():
     """Últimas resoluciones CREG de energía eléctrica: número, epígrafe oficial y enlace."""
     req = urllib.request.Request(CREG + "novedades_regulacion_servicio_energia_electrica.html",
-                                 headers={"User-Agent": "xm-mobile (consulta de novedades, 4 veces al dia)"})
+                                 headers={"User-Agent": "xm-mobile (consulta de novedades, una vez por hora)"})
     with urllib.request.urlopen(req, timeout=120) as r:
         pagina = r.read().decode("utf-8", "replace")
 
