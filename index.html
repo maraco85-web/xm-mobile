@@ -36,6 +36,7 @@ th,td{padding:7px 2px;border-bottom:1px solid #1e293b;text-align:right;vertical-
 th{color:#94a3b8;font-weight:600;font-size:.7rem}
 th:first-child,td:first-child{text-align:left}th:first-child{width:46%}
 tr.mia td{color:#38bdf8;font-weight:700}tr.tot td{font-weight:700;border-top:2px solid #334155}
+.consultar{width:100%;min-height:48px;border-radius:12px;border:0;background:#38bdf8;color:#02060f;font-weight:800;font-size:1rem}
 .mas{width:100%;min-height:44px;margin-top:10px;border-radius:12px;border:1px solid #1e293b;background:#0f172a;color:#38bdf8}
 .res{display:block;color:#fff;text-decoration:none}.res p{font-size:.82rem;color:#cbd5e1;margin-top:6px}
 .nuevo{background:#f59e0b;color:#02060f;border-radius:8px;padding:1px 6px;font-size:.65rem;font-weight:800;margin-left:6px}
@@ -50,7 +51,7 @@ footer{text-align:center;color:#64748b;font-size:.72rem;padding:12px}
 <script>
 const TABS=[["inicio","🏠","Inicio"],["plantas","⚡","Plantas"],["mercado","📊","Mercado"],["tec1","🏭","TEC1"],["avisos","🔔","Avisos"]];
 let D=null,tab="inicio",dias=30;
-let sub="gen",dia="",filtro="",busca="",todas=false,nuevas=[];
+let sub="gen",dia="",filtro="",busca="",todas=false,ver=false,nuevas=[];
 const $=id=>document.getElementById(id);
 const num=(v,d=0)=>v.toLocaleString("es-CO",{maximumFractionDigits:d,minimumFractionDigits:d});
 const fecha=s=>new Date(s+"T12:00:00").toLocaleDateString("es-CO",{day:"numeric",month:"short"});
@@ -121,7 +122,7 @@ function vistaPlantas(s,rango){
     const d=P.dias[f],v=[...new Set(sub==="comb"?d.comb.map(x=>x[1]):Object.keys(d.gen).map(c=>(P.recursos[c]||[c,"OTROS"])[1]))].sort();
     extra=`<select id="fFiltro" aria-label="Filtro">${op("",sub==="comb"?"Todos los combustibles":"Todos los tipos",filtro)}${v.map(x=>op(x,x,filtro)).join("")}</select>`;
   }
-  return sel+`<div class="filtros"><select id="fDia" aria-label="Día">${fs.map(x=>op(x,fecha(x),f)).join("")}</select>${extra}<input id="fBusca" type="search" placeholder="Buscar planta" value="${esc(busca)}"></div><div class="grid"><div class="card full" id="tabla">${tabla()}</div></div>`+(sub==="gen"?rango+`<div class="grid">${kpi("Generación SIN",s.generacion,"GWh","#a855f7",1,true)+mezcla(s.mezcla)}</div>`:"");
+  return sel+`<div class="filtros"><select id="fDia" aria-label="Día">${fs.map(x=>op(x,fecha(x),f)).join("")}</select>${extra}<input id="fBusca" type="search" enterkeyhint="search" placeholder="Buscar planta" value="${esc(busca)}"></div><div class="grid"><button class="consultar full" data-ver="${ver?0:1}">${ver?"Cerrar lista":"Consultar"}</button>${ver?`<div class="card full" id="tabla">${tabla()}</div>`:""}</div>`+(sub==="gen"?rango+`<div class="grid">${kpi("Generación SIN",s.generacion,"GWh","#a855f7",1,true)+mezcla(s.mezcla)}</div>`:"");
 }
 function leidas(){try{return JSON.parse(localStorage.getItem("creg_leidas"))}catch(e){return null}}
 function guardarLeidas(){try{localStorage.setItem("creg_leidas",JSON.stringify((D?.creg?.lista||[]).map(x=>x.titulo)))}catch(e){}}
@@ -167,17 +168,19 @@ async function cargar(){
 document.addEventListener("click",e=>{
   const b=e.target.closest("button");
   if(b){
-    if(b.dataset.t){tab=b.dataset.t;scrollTo(0,0);if(tab==="avisos"){nuevas=sinLeer();guardarLeidas()}}
+    if(b.dataset.t){tab=b.dataset.t;ver=false;todas=false;scrollTo(0,0);if(tab==="avisos"){nuevas=sinLeer();guardarLeidas()}}
     if(b.dataset.r)dias=+b.dataset.r;
-    if(b.dataset.s){sub=b.dataset.s;filtro="";todas=false}
+    if(b.dataset.s){sub=b.dataset.s;filtro="";todas=false;ver=false}
+    if(b.dataset.ver){ver=b.dataset.ver==="1";todas=false}
     if(b.dataset.todas)todas=true;
     pintar();return}
 });
 document.addEventListener("change",e=>{
-  if(e.target.id==="fDia"){dia=e.target.value;filtro="";pintar()}
-  if(e.target.id==="fFiltro"){filtro=e.target.value;todas=false;pintar()}
+  if(e.target.id==="fDia"){dia=e.target.value;filtro="";ver=false;pintar()}
+  if(e.target.id==="fFiltro"){filtro=e.target.value;todas=false;ver=false;pintar()}
 });
-document.addEventListener("input",e=>{if(e.target.id==="fBusca"){busca=e.target.value;$("tabla").innerHTML=tabla()}});
+document.addEventListener("input",e=>{if(e.target.id==="fBusca"){busca=e.target.value;if(ver){ver=false;pintar()}}});
+document.addEventListener("keydown",e=>{if(e.target.id==="fBusca"&&e.key==="Enter"){ver=true;e.target.blur();pintar()}});
 document.addEventListener("pointerdown",e=>{
   const g=e.target.closest("svg[data-p]");if(!g)return;
   const p=JSON.parse(g.dataset.p),r=g.getBoundingClientRect();
