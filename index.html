@@ -131,13 +131,14 @@ function sinLeer(){
   if(!v){if(l.length)guardarLeidas();return[]}
   return l.filter(x=>!v.includes(x.titulo)).map(x=>x.titulo);
 }
+const ido=(titulo,texto)=>`<a class="card full res" href="https://ido.xm.com.co/Views/Ido/ido" target="_blank" rel="noopener" style="border-color:#f59e0b"><b class="t">${titulo}</b><p>${texto}</p><div class="mut" style="margin-top:6px">Abrir el IDO oficial de XM ›</div></a>`;
 function vistaAvisos(){
   const c=D.creg||{};
   const lista=(c.lista||[]).map(r=>{
     const url=r.url.startsWith("https://gestornormativo.creg.gov.co/")?r.url:"#";
     return `<a class="card full res" href="${esc(url)}" target="_blank" rel="noopener"><b class="t">${esc(r.titulo)}${nuevas.includes(r.titulo)?'<span class="nuevo">NUEVA</span>':""}</b><div class="mut">Publicada ${fecha(r.fecha)} · abrir en CREG ›</div>${r.detalle?`<p>${esc(r.detalle)}</p>`:""}</a>`;
   }).join("")||`<div class="card full"><div class="mut">Sin lista todavía. Consulta directamente en el sitio de la CREG.</div></div>`;
-  return `<div class="grid"><div class="card full" style="border-color:#f59e0b"><b class="t">Eventos de frecuencia del SIN</b><div class="mut" style="margin-top:6px">No hay avisos: no se encontró una fuente pública en tiempo real. Que esta pantalla no muestre eventos no significa que no hayan ocurrido.</div></div><div class="full mut">Resoluciones de energía eléctrica. Las expide la CREG (no XM).${c.consultado?` Consultado el ${new Date(c.consultado).toLocaleDateString("es-CO",{day:"numeric",month:"short"})}.`:""}</div>${lista}</div>`;
+  return `<div class="grid">${ido("Eventos de frecuencia del SIN","XM los publica en el Informe Diario de Operación (sección Variaciones de frecuencia). Esta app no los lee ni avisa automáticamente.")}<div class="full mut">Resoluciones de energía eléctrica. Las expide la CREG (no XM).${c.consultado?` Consultado el ${new Date(c.consultado).toLocaleDateString("es-CO",{day:"numeric",month:"short"})}.`:""}</div>${lista}</div>`;
 }
 function pintar(){
   const pend=tab==="avisos"?0:sinLeer().length;
@@ -148,7 +149,7 @@ function pintar(){
   const V={
     inicio:["Sistema",`<a class="card full" href="https://sinergox.xm.com.co/demand/real-demand/real-time-demand" target="_blank" rel="noopener" style="text-decoration:none;color:#fff;display:block;border-color:#38bdf8"><b class="t">⚡ Demanda en tiempo real</b><div class="mut" style="margin-top:6px">Abrir la gráfica oficial en Sinergox (XM) ›</div></a>`+kpi("Reserva hídrica",s.reserva,"%","#38bdf8",1)+kpi("Precio de bolsa",s.precio,"COP/kWh","#f59e0b")+kpi("Demanda SIN",s.demanda,"GWh","#22c55e",1)+kpi("Generación SIN",s.generacion,"GWh","#a855f7",1)+kpi("TEC1 generación",t.gen,"MWh","#38bdf8",0,true)],
     mercado:["Mercado",kpi("Precio de bolsa (promedio diario)",s.precio,"COP/kWh","#f59e0b",0,true)+kpi("Demanda SIN",s.demanda,"GWh","#22c55e",1,true)+kpi("Reserva hídrica",s.reserva,"%","#38bdf8",1,true)],
-    tec1:["TERMOEMCALI (TEC1)",kpi("Generación real",t.gen,"MWh","#38bdf8",0,true)+kpi("Disponibilidad promedio",t.disp,"MW","#22c55e",1,true)+kpi("Programado",t.prog,"MWh","#a855f7")+kpi("Combustible líquido",t.liquido,"%","#f59e0b",1)+kpi("Heat rate",t.heat,"BTU/kWh","#f59e0b",0,true)]
+    tec1:["TERMOEMCALI (TEC1)",ido("Eventos de ayer","Disponibilidad, redespacho y eventos de las unidades en el Informe Diario de Operación.")+kpi("Generación real",t.gen,"MWh","#38bdf8",0,true)+kpi("Disponibilidad promedio",t.disp,"MW","#22c55e",1,true)+kpi("Programado",t.prog,"MWh","#a855f7")+kpi("Combustible líquido",t.liquido,"%","#f59e0b",1)+kpi("Heat rate",t.heat,"BTU/kWh","#f59e0b",0,true)]
   };
   const foco=document.activeElement?.id==="fBusca";
   $("vista").innerHTML=tab==="plantas"?`<h2>Plantas del SIN</h2>${vistaPlantas(s,rango)}`:tab==="avisos"?`<h2>Avisos</h2>${vistaAvisos()}`:`<h2>${V[tab][0]}</h2>${rango}<div class="grid">${V[tab][1]}</div>`;
