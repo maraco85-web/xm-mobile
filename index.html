@@ -53,8 +53,9 @@ function kpi(titulo,s,unidad,color,d=0,full=false){
   const c=`card${full?" full":""}`;
   if(!s||!s.length)return `<div class="${c}"><b class="t">${titulo}</b><div class="val">—</div><div class="mut">Sin dato todavía</div></div>`;
   const [f,v]=s.at(-1),a=s.at(-2);
-  const delta=a&&a[1]?(v/a[1]-1)*100:null;
-  return `<div class="${c}"><b class="t">${titulo}</b><div class="val" style="color:${color}">${num(v,d)} <small>${unidad}</small></div><div class="mut">${fecha(f)}${delta===null?"":` · ${delta>=0?"▲":"▼"} ${num(Math.abs(delta),1)} %`}</div>${full?grafico(s,color,d):""}</div>`;
+  const pp=unidad==="%";
+  const delta=a&&(pp||a[1])?(pp?v-a[1]:(v/a[1]-1)*100):null;
+  return `<div class="${c}"><b class="t">${titulo}</b><div class="val" style="color:${color}">${num(v,d)} <small>${unidad}</small></div><div class="mut">${fecha(f)}${delta===null?"":` · ${delta>=0?"▲":"▼"} ${num(Math.abs(delta),1)} ${pp?"p.p.":"%"}`}</div>${full?grafico(s,color,d):""}</div>`;
 }
 function mezcla(m){
   if(!m)return `<div class="card full"><b class="t">Mezcla de generación</b><div class="mut">Sin dato todavía</div></div>`;
