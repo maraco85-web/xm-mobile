@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#02060f">
+<title>XM Executive Mobile</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#02060f;color:#fff;font-family:system-ui,Arial,sans-serif;max-width:480px;margin:0 auto;padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+header{display:flex;gap:10px;align-items:center;padding:14px 16px 8px}
+header img{width:40px;height:40px;border-radius:10px}
+h1{font-size:1rem}.mut{color:#94a3b8;font-size:.78rem}
+#estado{margin:0 12px;padding:8px 12px;border-radius:10px;background:#0f172a;font-size:.8rem}
+#estado.viejo{background:#3b2606;color:#fcd34d}
+h2{font-size:1.15rem;padding:14px 16px 2px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 12px}
+.card{background:#070d1d;border:1px solid #1e293b;border-radius:14px;padding:12px;min-width:0}
+.full{grid-column:1/-1}
+.card b.t{display:block;font-size:.72rem;text-transform:uppercase;font-weight:600;color:#e2e8f0}
+.val{font-size:1.6rem;font-weight:800;margin:6px 0 2px}.val small{font-size:.8rem;font-weight:400;color:#94a3b8}
+svg{display:block;width:100%;height:auto;margin-top:8px;touch-action:pan-y}
+.rango{display:flex;gap:8px;padding:8px 12px 0}
+.rango button{flex:1;min-height:44px;border-radius:22px;border:1px solid #1e293b;background:#0f172a;color:#94a3b8;font-size:.9rem}
+.rango button.on{background:#38bdf8;color:#02060f;font-weight:700}
+.barra{height:10px;background:#1e293b;border-radius:10px;margin:5px 0 12px}.barra i{display:block;height:100%;border-radius:10px}
+.fila{display:flex;justify-content:space-between;font-size:.85rem}
+nav{position:fixed;bottom:0;left:0;right:0;max-width:480px;margin:0 auto;display:flex;background:#02060f;border-top:1px solid #1e293b;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;min-height:60px;background:none;border:0;color:#94a3b8;font-size:.75rem}
+nav button span{display:block;font-size:1.25rem}nav button.on{color:#38bdf8}
+footer{text-align:center;color:#64748b;font-size:.72rem;padding:12px}
+</style></head><body>
+<header><img src="icon-192.png" alt=""><div><h1>XM EXECUTIVE MOBILE</h1><div class="mut">Datos públicos de XM · app no oficial</div></div></header>
+<div id="estado">Cargando datos…</div>
+<main id="vista"></main>
+<footer>Diseño y Analítica: Mao Corredor</footer>
+<nav id="nav"></nav>
+<script>
+const TABS=[["inicio","🏠","Inicio"],["gen","⚡","Generación"],["mercado","📊","Mercado"],["tec1","🏭","TEC1"]];
+let D=null,tab="inicio",dias=30;
+const $=id=>document.getElementById(id);
+const num=(v,d=0)=>v.toLocaleString("es-CO",{maximumFractionDigits:d,minimumFractionDigits:d});
+const fecha=s=>new Date(s+"T12:00:00").toLocaleDateString("es-CO",{day:"numeric",month:"short"});
+function grafico(s,color,d){
+  const p=s.slice(-dias);if(p.length<2)return"";
+  const v=p.map(x=>x[1]),mn=Math.min(...v),mx=Math.max(...v),r=mx-mn||1;
+  const xy=p.map((x,i)=>[i/(p.length-1)*300,70-(x[1]-mn)/r*60]);
+  const l=xy.map(a=>a.map(n=>n.toFixed(1)).join(",")).join(" ");
+  return `<svg viewBox="0 0 300 80" data-p='${JSON.stringify(p)}' data-d="${d}"><polygon points="0,80 ${l} 300,80" fill="${color}" opacity=".18"/><polyline points="${l}" fill="none" stroke="${color}" stroke-width="2"/></svg><div class="fila mut"><span>${fecha(p[0][0])}</span><span class="lectura">mín ${num(mn,d)} · máx ${num(mx,d)}</span><span>${fecha(p.at(-1)[0])}</span></div>`;
+}
+function kpi(titulo,s,unidad,color,d=0,full=false){
+  const c=`card${full?" full":""}`;
+  if(!s||!s.length)return `<div class="${c}"><b class="t">${titulo}</b><div class="val">—</div><div class="mut">Sin dato todavía</div></div>`;
+  const [f,v]=s.at(-1),a=s.at(-2);
+  const delta=a&&a[1]?(v/a[1]-1)*100:null;
+  return `<div class="${c}"><b class="t">${titulo}</b><div class="val" style="color:${color}">${num(v,d)} <small>${unidad}</small></div><div class="mut">${fecha(f)}${delta===null?"":` · ${delta>=0?"▲":"▼"} ${num(Math.abs(delta),1)} %`}</div>${full?grafico(s,color,d):""}</div>`;
+}
+function mezcla(m){
+  if(!m)return `<div class="card full"><b class="t">Mezcla de generación</b><div class="mut">Sin dato todavía</div></div>`;
+  const e=Object.entries(m.gwh).sort((a,b)=>b[1]-a[1]),t=e.reduce((a,x)=>a+x[1],0);
+  const col={HIDRAULICA:"#38bdf8",TERMICA:"#f59e0b",SOLAR:"#facc15",EOLICA:"#22c55e"};
+  return `<div class="card full"><b class="t">Mezcla de generación · ${fecha(m.fecha)}</b><br>${e.map(([k,v])=>`<div class="fila"><span>${k.replace(/[<>&]/g,"")}</span><span>${num(v,1)} GWh · ${num(v/t*100,1)} %</span></div><div class="barra"><i style="width:${v/t*100}%;background:${col[k]||"#a855f7"}"></i></div>`).join("")}</div>`;
+}
+function pintar(){
+  $("nav").innerHTML=TABS.map(([k,i,n])=>`<button data-t="${k}" class="${k===tab?"on":""}"><span>${i}</span>${n}</button>`).join("");
+  if(!D)return;
+  const s=D.sin||{},t=D.tec1||{};
+  const rango=`<div class="rango">${[7,30].map(n=>`<button data-r="${n}" class="${n===dias?"on":""}">${n} días</button>`).join("")}</div>`;
+  const V={
+    inicio:["Sistema",kpi("Reserva hídrica",s.reserva,"%","#38bdf8",1)+kpi("Precio de bolsa",s.precio,"COP/kWh","#f59e0b")+kpi("Demanda SIN",s.demanda,"GWh","#22c55e",1)+kpi("Generación SIN",s.generacion,"GWh","#a855f7",1)+kpi("TEC1 generación",t.gen,"MWh","#38bdf8",0,true)],
+    gen:["Generación",kpi("Generación SIN",s.generacion,"GWh","#a855f7",1,true)+mezcla(s.mezcla)],
+    mercado:["Mercado",kpi("Precio de bolsa (promedio diario)",s.precio,"COP/kWh","#f59e0b",0,true)+kpi("Demanda SIN",s.demanda,"GWh","#22c55e",1,true)+kpi("Reserva hídrica",s.reserva,"%","#38bdf8",1,true)],
+    tec1:["TERMOEMCALI (TEC1)",kpi("Generación real",t.gen,"MWh","#38bdf8",0,true)+kpi("Disponibilidad promedio",t.disp,"MW","#22c55e",1,true)+kpi("Programado",t.prog,"MWh","#a855f7")+kpi("Combustible líquido",t.liquido,"%","#f59e0b",1)+kpi("Heat rate",t.heat,"BTU/kWh","#f59e0b",0,true)]
+  };
+  $("vista").innerHTML=`<h2>${V[tab][0]}</h2>${rango}<div class="grid">${V[tab][1]}</div>`;
+}
+function estado(){
+  if(!D){$("estado").textContent="Sin datos. Conéctate a internet y vuelve a abrir.";return}
+  const h=(Date.now()-new Date(D.generado))/36e5;
+  const e=$("estado");
+  e.textContent=`${navigator.onLine?"":"Sin conexión · "}Consultado a XM hace ${h<1?"menos de 1 h":h<48?Math.floor(h)+" h":Math.floor(h/24)+" días"} · cada tarjeta indica la fecha del dato`;
+  e.className=h>36||!navigator.onLine?"viejo":"";
+}
+async function cargar(){
+  try{const r=await fetch("data.json",{cache:"no-store"});if(r.ok)D=await r.json()}catch(e){}
+  pintar();estado();
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button");
+  if(b){if(b.dataset.t){tab=b.dataset.t;scrollTo(0,0)}if(b.dataset.r)dias=+b.dataset.r;pintar();return}
+});
+document.addEventListener("pointerdown",e=>{
+  const g=e.target.closest("svg[data-p]");if(!g)return;
+  const p=JSON.parse(g.dataset.p),r=g.getBoundingClientRect();
+  const x=p[Math.round(Math.min(1,Math.max(0,(e.clientX-r.left)/r.width))*(p.length-1))];
+  g.nextElementSibling.querySelector(".lectura").textContent=`${fecha(x[0])}: ${num(x[1],+g.dataset.d)}`;
+});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)cargar()});
+addEventListener("online",cargar);addEventListener("offline",estado);
+setInterval(cargar,30*60*1000);
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
+pintar();cargar();
+</script></body></html>
