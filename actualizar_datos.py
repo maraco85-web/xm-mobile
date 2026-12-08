@@ -46,6 +46,35 @@ def serie_horaria(metrica, promedio=False, divisor=1.0):
     return sorted(out.items())
 
 
+def diario(metrica, entidad, filtro=None, escala=1.0):
+    """Serie diaria. Los ceros se descartan: XM los usa en los días que aún no ha publicado."""
+    out, a = {}, INI
+    while a <= FIN:
+        b = min(a + timedelta(days=29), FIN)
+        cuerpo = {"MetricId": metrica, "Entity": entidad, "StartDate": a.isoformat(), "EndDate": b.isoformat()}
+        if filtro:
+            cuerpo["Filter"] = [filtro]
+        for it in post("daily", cuerpo).get("Items", []):
+            for e in it.get("DailyEntities", []):
+                if filtro and e.get("Code") != filtro:
+                    continue
+                v = float(e.get("Value") or 0)
+                if v:
+                    out[it["Date"][:10]] = round(v * escala, 2)
+        a = b + timedelta(days=1)
+    return sorted(out.items())
+
+
+def maximo_horario(metrica):
+    out = {}
+    for it in pedir("hourly", metrica, "Sistema"):
+        for e in it.get("HourlyEntities", []):
+            x = horas(e["Values"])
+            if len(x) == 24:
+                out[it["Date"][:10]] = round(max(x), 2)
+    return sorted(out.items())
+
+
 def reserva():
     out = {}
     for it in pedir("daily", "PorcVoluUtilDiar", "Sistema"):
@@ -210,12 +239,21 @@ def main():
     guardar(sin, "demanda", lambda: serie_horaria("DemaReal", divisor=1e6))
     guardar(sin, "generacion", lambda: serie_horaria("Gene", divisor=1e6))
     guardar(sin, "mezcla", mezcla)
+    guardar(sin, "aportes", lambda: diario("AporEner", "Sistema", escala=1e-6))
+    guardar(sin, "aportes_pct", lambda: diario("PorcApor", "Sistema", escala=100))
+    guardar(sin, "escasez", lambda: diario("PrecEscaAct", "Sistema"))
+    guardar(sin, "bolsa_max", lambda: maximo_horario("PrecBolsNaci"))
     # XM publica la demanda de los últimos días incompleta: se omiten esos días (no se estiman)
     g = dict(sin.get("generacion", []))
     sin["demanda"] = [[f, v] for f, v in sin.get("demanda", []) if f in g and v >= 0.85 * g[f]]
     guardar(t, "gen", lambda: por_dia("Gene", lambda x: sum(x) / 1000))
     guardar(t, "prog", lambda: por_dia("GeneProgDesp", lambda x: sum(x) / 1000))
     guardar(t, "disp", lambda: por_dia("DispoReal", lambda x: sum(x) / len(x) / 1000))
+    guardar(t, "redesp", lambda: por_dia("GeneProgRedesp", lambda x: sum(x) / 1000))
+    guardar(t, "oef", lambda: diario("ObligEnerFirme", "Recurso", RECURSO, escala=1e-3))
+    # disponibilidad 0 en un día con generación (o sin ella publicada) es un dato que XM aún no carga
+    real = dict(t.get("gen", []))
+    t["disp"] = [[f, v] for f, v in t.get("disp", []) if v or real.get(f) == 0]
     try:
         comb = combustible()
         mbtu = {f: sum(c.values()) for f, c in comb.items()}

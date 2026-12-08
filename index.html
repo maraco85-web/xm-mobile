@@ -49,7 +49,7 @@ footer{text-align:center;color:#64748b;font-size:.72rem;padding:12px}
 <footer>Diseño y Analítica: Mao Corredor</footer>
 <nav id="nav"></nav>
 <script>
-const TABS=[["inicio","🏠","Inicio"],["plantas","⚡","Plantas"],["mercado","📊","Mercado"],["tec1","🏭","TEC1"],["avisos","🔔","Avisos"]];
+const TABS=[["inicio","🏠","Inicio"],["resumen","📋","Resumen"],["plantas","⚡","Plantas"],["mercado","📊","Mercado"],["tec1","🏭","TEC1"],["avisos","🔔","Avisos"]];
 let D=null,tab="inicio",dias=30;
 let sub="gen",dia="",filtro="",busca="",todas=false,ver=false,nuevas=[];
 const $=id=>document.getElementById(id);
@@ -140,6 +140,33 @@ function vistaAvisos(){
   }).join("")||`<div class="card full"><div class="mut">Sin lista todavía. Consulta directamente en el sitio de la CREG.</div></div>`;
   return `<div class="grid">${ido("Eventos de frecuencia del SIN","XM los publica en el Informe Diario de Operación (sección Variaciones de frecuencia). Esta app no los lee ni avisa automáticamente.")}<div class="full mut">Resoluciones de energía eléctrica. Las expide la CREG (no XM).${c.consultado?` Consultado el ${new Date(c.consultado).toLocaleDateString("es-CO",{day:"numeric",month:"short"})}.`:""}</div>${lista}</div>`;
 }
+const par=(a,b)=>`<div class="fila" style="padding:6px 0;border-bottom:1px solid #1e293b"><span>${a}</span><span>${b}</span></div>`;
+const mwh=v=>v==null?"—":num(v)+" MWh";
+const dif=(a,b)=>a==null||!b?"—":`${a-b>=0?"+":"−"}${num(Math.abs(a-b))} MWh (${a-b>=0?"+":"−"}${num(Math.abs(a/b-1)*100,1)} %)`;
+const tarjeta=(titulo,cuerpo)=>`<div class="card full"><b class="t">${titulo}</b>${cuerpo}</div>`;
+const sinDato=titulo=>tarjeta(titulo,`<div class="mut" style="margin-top:6px">Sin dato todavía</div>`);
+function vistaResumen(s,t){
+  const real=new Map(t.gen||[]),prog=new Map(t.prog||[]),re=new Map(t.redesp||[]),oef=new Map(t.oef||[]);
+  const nota=x=>`<div class="mut" style="margin-top:8px">${x}</div>`;
+  let h="";
+  const f=[...real.keys()].filter(x=>re.has(x)||prog.has(x)).sort().at(-1);
+  if(f){
+    const hoy=(t.redesp||[]).at(-1);
+    h+=tarjeta(`TEC1 · programado vs real · ${fecha(f)}`,par("Despacho programado",mwh(prog.get(f)))+par("Redespacho",mwh(re.get(f)))+par("Generación real",`<b>${mwh(real.get(f))}</b>`)+par("Desviación vs redespacho",`<b>${dif(real.get(f),re.get(f))}</b>`)+par("Desviación vs despacho",dif(real.get(f),prog.get(f)))+(hoy&&hoy[0]>f?par(`Redespacho del ${fecha(hoy[0])}`,mwh(hoy[1])):"")+nota("Desviación neta del día calculada por la app; no es la desviación liquidada por XM."));
+  }else h+=sinDato("TEC1 · programado vs real");
+  const d=(t.disp||[]).at(-1);
+  h+=d?tarjeta(`TEC1 · disponibilidad real · ${fecha(d[0])}`,`<div class="val" style="color:#22c55e">${num(d[1],1)} <small>MW promedio</small></div><div class="mut">Equivale a ${num(d[1]*24)} MWh en 24 h</div>`):sinDato("TEC1 · disponibilidad real");
+  const o=(t.oef||[]).at(-1);
+  if(o){
+    const [fo,v]=o,g=real.get(fo),bm=new Map(s.bolsa_max||[]).get(fo),pe=new Map(s.escasez||[]).get(fo);
+    const filas=(t.oef||[]).slice(-7).reverse().map(([x,y])=>{const r=real.get(x);return `<tr><td>${fecha(x)}</td><td>${num(y)}</td><td>${r==null?"—":num(r)}</td><td>${r==null?"—":(r-y>=0?"+":"−")+num(Math.abs(r-y))}</td></tr>`}).join("");
+    h+=tarjeta(`OEF TERMOEMCALI · ${fecha(fo)}`,`<div class="val" style="color:#38bdf8">${num(v)} <small>MWh/día</small></div>`+par("Generación real ese día",mwh(g))+par("Real frente a OEF",`<b>${dif(g,v)}</b>`)+par("Bolsa, hora más cara",bm==null?"—":num(bm)+" COP/kWh")+par("Escasez de activación",pe==null?"—":num(pe)+" COP/kWh")+`<table><thead><tr><th style="width:25%">Día</th><th>OEF MWh</th><th>Real MWh</th><th>Dif.</th></tr></thead><tbody>${filas}</tbody></table>`+nota("La OEF se hace exigible cuando la bolsa supera el precio de escasez de activación de la obligación. La comparación es de referencia, no es la liquidación del Cargo por Confiabilidad."));
+  }else h+=sinDato("OEF TERMOEMCALI");
+  const ap=(s.aportes||[]).at(-1),pc=ap&&new Map(s.aportes_pct||[]).get(ap[0]);
+  h+=kpi("Reserva hídrica",s.reserva,"%","#38bdf8",1);
+  h+=ap?`<div class="card"><b class="t">Aportes hídricos</b><div class="val" style="color:#22c55e">${num(ap[1],1)} <small>GWh</small></div><div class="mut">${fecha(ap[0])}${pc==null?"":` · ${num(pc,1)} % de la media histórica`}</div></div>`:kpi("Aportes hídricos",null);
+  return `<div class="grid">${h}</div>`;
+}
 function pintar(){
   const pend=tab==="avisos"?0:sinLeer().length;
   $("nav").innerHTML=TABS.map(([k,i,n])=>`<button data-t="${k}" class="${k===tab?"on":""}"><span>${i}</span>${n}${k==="avisos"&&pend?`<em>${pend}</em>`:""}</button>`).join("");
@@ -152,7 +179,7 @@ function pintar(){
     tec1:["TERMOEMCALI (TEC1)",ido("Eventos de ayer","Disponibilidad, redespacho y eventos de las unidades en el Informe Diario de Operación.")+kpi("Generación real",t.gen,"MWh","#38bdf8",0,true)+kpi("Disponibilidad promedio",t.disp,"MW","#22c55e",1,true)+kpi("Programado",t.prog,"MWh","#a855f7")+kpi("Combustible líquido",t.liquido,"%","#f59e0b",1)+kpi("Heat rate",t.heat,"BTU/kWh","#f59e0b",0,true)]
   };
   const foco=document.activeElement?.id==="fBusca";
-  $("vista").innerHTML=tab==="plantas"?`<h2>Plantas del SIN</h2>${vistaPlantas(s,rango)}`:tab==="avisos"?`<h2>Avisos</h2>${vistaAvisos()}`:`<h2>${V[tab][0]}</h2>${rango}<div class="grid">${V[tab][1]}</div>`;
+  $("vista").innerHTML=tab==="resumen"?`<h2>Resumen del día</h2>${vistaResumen(s,t)}`:tab==="plantas"?`<h2>Plantas del SIN</h2>${vistaPlantas(s,rango)}`:tab==="avisos"?`<h2>Avisos</h2>${vistaAvisos()}`:`<h2>${V[tab][0]}</h2>${rango}<div class="grid">${V[tab][1]}</div>`;
   if(foco&&$("fBusca")){const i=$("fBusca");i.focus();i.setSelectionRange(busca.length,busca.length)}
 }
 function estado(){
