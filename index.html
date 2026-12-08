@@ -29,16 +29,28 @@ svg{display:block;width:100%;height:auto;margin-top:8px;touch-action:pan-y}
 nav{position:fixed;bottom:0;left:0;right:0;max-width:480px;margin:0 auto;display:flex;background:#02060f;border-top:1px solid #1e293b;padding-bottom:env(safe-area-inset-bottom)}
 nav button{flex:1;min-height:60px;background:none;border:0;color:#94a3b8;font-size:.75rem}
 nav button span{display:block;font-size:1.25rem}nav button.on{color:#38bdf8}
+.filtros{display:flex;flex-wrap:wrap;gap:8px;padding:8px 12px 0}
+.filtros select,.filtros input{flex:1 1 140px;min-width:0;min-height:44px;border-radius:12px;border:1px solid #1e293b;background:#0f172a;color:#fff;padding:0 10px;font-size:1rem}
+table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.8rem;margin-top:6px}
+th,td{padding:7px 2px;border-bottom:1px solid #1e293b;text-align:right;vertical-align:top;overflow-wrap:anywhere}
+th{color:#94a3b8;font-weight:600;font-size:.7rem}
+th:first-child,td:first-child{text-align:left}th:first-child{width:46%}
+tr.mia td{color:#38bdf8;font-weight:700}tr.tot td{font-weight:700;border-top:2px solid #334155}
+.mas{width:100%;min-height:44px;margin-top:10px;border-radius:12px;border:1px solid #1e293b;background:#0f172a;color:#38bdf8}
+.res{display:block;color:#fff;text-decoration:none}.res p{font-size:.82rem;color:#cbd5e1;margin-top:6px}
+.nuevo{background:#f59e0b;color:#02060f;border-radius:8px;padding:1px 6px;font-size:.65rem;font-weight:800;margin-left:6px}
+nav button{position:relative}nav button em{position:absolute;top:6px;left:56%;background:#ef4444;color:#fff;border-radius:9px;min-width:17px;font-style:normal;font-size:.65rem;font-weight:700;padding:1px 4px}
 footer{text-align:center;color:#64748b;font-size:.72rem;padding:12px}
 </style></head><body>
-<header><img src="icon-192.png" alt=""><div><h1>XM EXECUTIVE MOBILE</h1><div class="mut">Datos públicos de XM · app no oficial</div></div></header>
+<header><img src="icon-192.png" alt=""><div><h1>XM EXECUTIVE MOBILE</h1><div class="mut">Datos públicos de XM y CREG · app no oficial</div></div></header>
 <div id="estado">Cargando datos…</div>
 <main id="vista"></main>
 <footer>Diseño y Analítica: Mao Corredor</footer>
 <nav id="nav"></nav>
 <script>
-const TABS=[["inicio","🏠","Inicio"],["gen","⚡","Generación"],["mercado","📊","Mercado"],["tec1","🏭","TEC1"]];
+const TABS=[["inicio","🏠","Inicio"],["plantas","⚡","Plantas"],["mercado","📊","Mercado"],["tec1","🏭","TEC1"],["avisos","🔔","Avisos"]];
 let D=null,tab="inicio",dias=30;
+let sub="gen",dia="",filtro="",busca="",todas=false,nuevas=[];
 const $=id=>document.getElementById(id);
 const num=(v,d=0)=>v.toLocaleString("es-CO",{maximumFractionDigits:d,minimumFractionDigits:d});
 const fecha=s=>new Date(s+"T12:00:00").toLocaleDateString("es-CO",{day:"numeric",month:"short"});
@@ -63,18 +75,83 @@ function mezcla(m){
   const col={HIDRAULICA:"#38bdf8",TERMICA:"#f59e0b",SOLAR:"#facc15",EOLICA:"#22c55e"};
   return `<div class="card full"><b class="t">Mezcla de generación · ${fecha(m.fecha)}</b><br>${e.map(([k,v])=>`<div class="fila"><span>${k.replace(/[<>&]/g,"")}</span><span>${num(v,1)} GWh · ${num(v/t*100,1)} %</span></div><div class="barra"><i style="width:${v/t*100}%;background:${col[k]||"#a855f7"}"></i></div>`).join("")}</div>`;
 }
+const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const plano=s=>s.normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase();
+const SUBS=[["gen","Generación"],["comb","Combustible"],["ter","Térmicas"]];
+const hay=d=>sub==="comb"?d.comb.length>0:sub==="ter"?Object.keys(d.disp).length>0:Object.keys(d.gen).length>0;
+const diasCon=()=>Object.keys(D?.plantas?.dias||{}).filter(f=>hay(D.plantas.dias[f])).sort().reverse();
+function tabla(){
+  const P=D.plantas,fs=diasCon(),f=fs.includes(dia)?dia:fs[0];
+  if(!f)return `<b class="t">Sin dato publicado todavía</b>`;
+  const d=P.dias[f],nom=c=>(P.recursos[c]||[c])[0],tipo=c=>(P.recursos[c]||[c,"OTROS"])[1];
+  const coincide=c=>!busca||plano(nom(c)+" "+c).includes(plano(busca));
+  let cab,filas,total,nota;
+  const n=(v,dec=0)=>v==null?"—":num(v,dec);
+  if(sub==="gen"){
+    const sin=Object.values(d.gen).reduce((a,b)=>a+b,0);
+    filas=Object.entries(d.gen).filter(([c])=>coincide(c)&&(!filtro||tipo(c)===filtro)).sort((a,b)=>b[1]-a[1]).map(([c,g])=>[c,[n(g),n(g/sin*100,2)],g]);
+    const s=filas.reduce((a,x)=>a+x[2],0);
+    cab=["Planta","Generación MWh","Part. %"];total=[n(s),n(s/sin*100,2)];
+    nota="Participación sobre la generación total de las plantas del SIN ese día.";
+  }else if(sub==="comb"){
+    const l=d.comb.filter(x=>coincide(x[0])&&(!filtro||x[1]===filtro)).sort((a,b)=>b[2]-a[2]),s=l.reduce((a,x)=>a+x[2],0);
+    filas=l.map(([c,comb,m])=>[c,[esc(comb),n(m)],m]);
+    cab=["Planta","Combustible","Consumo MBTU"];total=[`${filas.length} registros`,n(s)];
+    nota="Consumo diario en MBTU reportado a XM.";
+  }else{
+    const cs=[...new Set([...Object.keys(d.disp),...Object.keys(d.gen)])].filter(c=>tipo(c)==="TERMICA"&&coincide(c));
+    const pc=(g,dp)=>g!=null&&dp?g/(dp*24)*100:null;
+    filas=cs.sort((a,b)=>(d.gen[b]||0)-(d.gen[a]||0)).map(c=>[c,[n(d.disp[c],1),n(d.gen[c]),n(pc(d.gen[c],d.disp[c]),1)]]);
+    const amb=cs.filter(c=>d.gen[c]!=null&&d.disp[c]!=null),g=amb.reduce((a,c)=>a+d.gen[c],0),dp=amb.reduce((a,c)=>a+d.disp[c],0);
+    cab=["Planta","Disp. MW","Gen. MWh","%"];total=[n(dp,1),n(g),n(pc(g,dp),1)];
+    nota="% = generación ÷ (disponibilidad real promedio × 24 h). El total solo suma plantas con ambos datos.";
+  }
+  if(!filas.length)return `<b class="t">Sin resultados para ese filtro</b>`;
+  const ver=todas||busca?filas:filas.slice(0,25);
+  return `<b class="t">${SUBS.find(x=>x[0]===sub)[1]} · ${fecha(f)}</b><table><thead><tr>${cab.map(c=>`<th>${c}</th>`).join("")}</tr></thead><tbody>${ver.map(([c,v])=>`<tr class="${c==="TEC1"?"mia":""}"><td>${esc(nom(c))}</td>${v.map(x=>`<td>${x}</td>`).join("")}</tr>`).join("")}<tr class="tot"><td>Total</td>${total.map(x=>`<td>${x}</td>`).join("")}</tr></tbody></table>${ver.length<filas.length?`<button class="mas" data-todas="1">Ver las ${filas.length} filas</button>`:""}<div class="mut" style="margin-top:8px">${nota}</div>`;
+}
+function vistaPlantas(s,rango){
+  const sel=`<div class="rango">${SUBS.map(([k,n])=>`<button data-s="${k}" class="${k===sub?"on":""}">${n}</button>`).join("")}</div>`;
+  const P=D.plantas;
+  if(!P?.dias)return sel+`<div class="grid"><div class="card full"><div class="mut">El detalle por planta aparece en la próxima actualización.</div></div></div>`;
+  const fs=diasCon(),f=fs.includes(dia)?dia:fs[0];
+  const op=(v,t,a)=>`<option value="${esc(v)}"${v===a?" selected":""}>${esc(t)}</option>`;
+  let extra="";
+  if(f&&sub!=="ter"){
+    const d=P.dias[f],v=[...new Set(sub==="comb"?d.comb.map(x=>x[1]):Object.keys(d.gen).map(c=>(P.recursos[c]||[c,"OTROS"])[1]))].sort();
+    extra=`<select id="fFiltro" aria-label="Filtro">${op("",sub==="comb"?"Todos los combustibles":"Todos los tipos",filtro)}${v.map(x=>op(x,x,filtro)).join("")}</select>`;
+  }
+  return sel+`<div class="filtros"><select id="fDia" aria-label="Día">${fs.map(x=>op(x,fecha(x),f)).join("")}</select>${extra}<input id="fBusca" type="search" placeholder="Buscar planta" value="${esc(busca)}"></div><div class="grid"><div class="card full" id="tabla">${tabla()}</div></div>`+(sub==="gen"?rango+`<div class="grid">${kpi("Generación SIN",s.generacion,"GWh","#a855f7",1,true)+mezcla(s.mezcla)}</div>`:"");
+}
+function leidas(){try{return JSON.parse(localStorage.getItem("creg_leidas"))}catch(e){return null}}
+function guardarLeidas(){try{localStorage.setItem("creg_leidas",JSON.stringify((D?.creg?.lista||[]).map(x=>x.titulo)))}catch(e){}}
+function sinLeer(){
+  const l=D?.creg?.lista||[],v=leidas();
+  if(!v){if(l.length)guardarLeidas();return[]}
+  return l.filter(x=>!v.includes(x.titulo)).map(x=>x.titulo);
+}
+function vistaAvisos(){
+  const c=D.creg||{};
+  const lista=(c.lista||[]).map(r=>{
+    const url=r.url.startsWith("https://gestornormativo.creg.gov.co/")?r.url:"#";
+    return `<a class="card full res" href="${esc(url)}" target="_blank" rel="noopener"><b class="t">${esc(r.titulo)}${nuevas.includes(r.titulo)?'<span class="nuevo">NUEVA</span>':""}</b><div class="mut">Publicada ${fecha(r.fecha)} · abrir en CREG ›</div>${r.detalle?`<p>${esc(r.detalle)}</p>`:""}</a>`;
+  }).join("")||`<div class="card full"><div class="mut">Sin lista todavía. Consulta directamente en el sitio de la CREG.</div></div>`;
+  return `<div class="grid"><div class="card full" style="border-color:#f59e0b"><b class="t">Eventos de frecuencia del SIN</b><div class="mut" style="margin-top:6px">No hay avisos: no se encontró una fuente pública en tiempo real. Que esta pantalla no muestre eventos no significa que no hayan ocurrido.</div></div><div class="full mut">Resoluciones de energía eléctrica. Las expide la CREG (no XM).${c.consultado?` Consultado el ${new Date(c.consultado).toLocaleDateString("es-CO",{day:"numeric",month:"short"})}.`:""}</div>${lista}</div>`;
+}
 function pintar(){
-  $("nav").innerHTML=TABS.map(([k,i,n])=>`<button data-t="${k}" class="${k===tab?"on":""}"><span>${i}</span>${n}</button>`).join("");
+  const pend=tab==="avisos"?0:sinLeer().length;
+  $("nav").innerHTML=TABS.map(([k,i,n])=>`<button data-t="${k}" class="${k===tab?"on":""}"><span>${i}</span>${n}${k==="avisos"&&pend?`<em>${pend}</em>`:""}</button>`).join("");
   if(!D)return;
   const s=D.sin||{},t=D.tec1||{};
   const rango=`<div class="rango">${[7,30].map(n=>`<button data-r="${n}" class="${n===dias?"on":""}">${n} días</button>`).join("")}</div>`;
   const V={
     inicio:["Sistema",`<a class="card full" href="https://sinergox.xm.com.co/demand/real-demand/real-time-demand" target="_blank" rel="noopener" style="text-decoration:none;color:#fff;display:block;border-color:#38bdf8"><b class="t">⚡ Demanda en tiempo real</b><div class="mut" style="margin-top:6px">Abrir la gráfica oficial en Sinergox (XM) ›</div></a>`+kpi("Reserva hídrica",s.reserva,"%","#38bdf8",1)+kpi("Precio de bolsa",s.precio,"COP/kWh","#f59e0b")+kpi("Demanda SIN",s.demanda,"GWh","#22c55e",1)+kpi("Generación SIN",s.generacion,"GWh","#a855f7",1)+kpi("TEC1 generación",t.gen,"MWh","#38bdf8",0,true)],
-    gen:["Generación",kpi("Generación SIN",s.generacion,"GWh","#a855f7",1,true)+mezcla(s.mezcla)],
     mercado:["Mercado",kpi("Precio de bolsa (promedio diario)",s.precio,"COP/kWh","#f59e0b",0,true)+kpi("Demanda SIN",s.demanda,"GWh","#22c55e",1,true)+kpi("Reserva hídrica",s.reserva,"%","#38bdf8",1,true)],
     tec1:["TERMOEMCALI (TEC1)",kpi("Generación real",t.gen,"MWh","#38bdf8",0,true)+kpi("Disponibilidad promedio",t.disp,"MW","#22c55e",1,true)+kpi("Programado",t.prog,"MWh","#a855f7")+kpi("Combustible líquido",t.liquido,"%","#f59e0b",1)+kpi("Heat rate",t.heat,"BTU/kWh","#f59e0b",0,true)]
   };
-  $("vista").innerHTML=`<h2>${V[tab][0]}</h2>${rango}<div class="grid">${V[tab][1]}</div>`;
+  const foco=document.activeElement?.id==="fBusca";
+  $("vista").innerHTML=tab==="plantas"?`<h2>Plantas del SIN</h2>${vistaPlantas(s,rango)}`:tab==="avisos"?`<h2>Avisos</h2>${vistaAvisos()}`:`<h2>${V[tab][0]}</h2>${rango}<div class="grid">${V[tab][1]}</div>`;
+  if(foco&&$("fBusca")){const i=$("fBusca");i.focus();i.setSelectionRange(busca.length,busca.length)}
 }
 function estado(){
   if(!D){$("estado").textContent="Sin datos. Conéctate a internet y vuelve a abrir.";return}
@@ -89,8 +166,18 @@ async function cargar(){
 }
 document.addEventListener("click",e=>{
   const b=e.target.closest("button");
-  if(b){if(b.dataset.t){tab=b.dataset.t;scrollTo(0,0)}if(b.dataset.r)dias=+b.dataset.r;pintar();return}
+  if(b){
+    if(b.dataset.t){tab=b.dataset.t;scrollTo(0,0);if(tab==="avisos"){nuevas=sinLeer();guardarLeidas()}}
+    if(b.dataset.r)dias=+b.dataset.r;
+    if(b.dataset.s){sub=b.dataset.s;filtro="";todas=false}
+    if(b.dataset.todas)todas=true;
+    pintar();return}
 });
+document.addEventListener("change",e=>{
+  if(e.target.id==="fDia"){dia=e.target.value;filtro="";pintar()}
+  if(e.target.id==="fFiltro"){filtro=e.target.value;todas=false;pintar()}
+});
+document.addEventListener("input",e=>{if(e.target.id==="fBusca"){busca=e.target.value;$("tabla").innerHTML=tabla()}});
 document.addEventListener("pointerdown",e=>{
   const g=e.target.closest("svg[data-p]");if(!g)return;
   const p=JSON.parse(g.dataset.p),r=g.getBoundingClientRect();

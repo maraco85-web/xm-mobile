@@ -1,7 +1,7 @@
 """Genera data.json para la app móvil. Solo librería estándar.
 Uso: python actualizar_datos.py
-Todo se consulta directamente en la API pública de XM. No genera valores de relleno."""
-import json, sys, urllib.request
+Datos de la API pública de XM y resoluciones del Gestor Normativo de la CREG. No genera valores de relleno."""
+import html, json, re, sys, urllib.parse, urllib.request
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -106,6 +106,88 @@ def combustible():
     return dias
 
 
+def plantas(sistema, previo):
+    """Detalle por planta de los últimos días: generación (MWh), disponibilidad (MW) y combustible (MBTU)."""
+    recursos = {}
+    for it in post("lists", {"MetricId": "ListadoRecursos", "Entity": "Sistema"}).get("Items", []):
+        for e in it.get("ListEntities", []):
+            v = e["Values"]
+            recursos[v.get("Code")] = [v.get("Name") or v.get("Code"), v.get("Type") or "OTROS"]
+    rango = {"StartDate": (FIN - timedelta(days=11)).isoformat(), "EndDate": FIN.isoformat()}
+
+    def filas(metrica, entidad):
+        for it in post("hourly", {"MetricId": metrica, "Entity": entidad, **rango}).get("Items", []):
+            for e in it.get("HourlyEntities", []):
+                yield it["Date"][:10], e["Values"]
+
+    gen, disp, comb = defaultdict(dict), defaultdict(dict), defaultdict(list)
+    for f, v in filas("Gene", "Recurso"):
+        x = horas(v)
+        if x:
+            gen[f][v.get("code")] = round(sum(x) / 1000, 1)
+    # un día se publica solo si la suma de plantas cuadra con el total del SIN
+    gen = {f: g for f, g in gen.items() if f in sistema and sum(g.values()) / 1000 >= 0.95 * sistema[f]}
+    if not gen:
+        raise ValueError("sin días completos de generación por planta")
+    for f, v in filas("DispoReal", "Recurso"):
+        x = horas(v)
+        if len(x) == 24:
+            disp[f][v.get("code")] = round(sum(x) / 24 / 1000, 1)
+    try:
+        muestra = None
+        for f, v in filas("ConsCombustibleMBTU", "Combustible"):
+            muestra = muestra or {k: x for k, x in v.items() if not k.startswith("Hour")}
+            a, b = v.get("code"), v.get("Name")
+            planta, otro = (a, b) if a in recursos else (b, a)
+            total = sum(horas(v))
+            if planta in recursos and total:
+                comb[f].append([planta, v.get("FuelType") or otro or "SIN DATO", round(total, 1)])
+        if not comb:
+            print(f"[AVISO] combustible por planta sin coincidencias; ejemplo de campos: {muestra}")
+    except Exception as e:
+        print(f"[ERROR] combustible por planta: {e!r} (se conserva el dato anterior)")
+        for f, d in previo.get("dias", {}).items():
+            comb[f] = d.get("comb", [])
+    fechas = sorted(set(gen) | set(disp) | {f for f in comb if comb[f]})[-10:]
+    dias = {f: {"gen": gen.get(f, {}), "disp": disp.get(f, {}), "comb": comb.get(f, [])} for f in fechas}
+    usados = {c for d in dias.values() for c in [*d["gen"], *d["disp"], *(x[0] for x in d["comb"])]}
+    print("     plantas: " + ", ".join(f"{f} gen={len(d['gen'])} disp={len(d['disp'])} comb={len(d['comb'])}"
+                                       for f, d in dias.items()))
+    return {"fecha": max(gen), "recursos": {c: recursos.get(c, [c, "OTROS"]) for c in usados}, "dias": dias}
+
+
+CREG = "https://gestornormativo.creg.gov.co/gestor/entorno/"
+
+
+def resoluciones():
+    """Últimas resoluciones CREG de energía eléctrica: número, epígrafe oficial y enlace."""
+    req = urllib.request.Request(CREG + "novedades_regulacion_servicio_energia_electrica.html",
+                                 headers={"User-Agent": "xm-mobile (consulta de novedades, 4 veces al dia)"})
+    with urllib.request.urlopen(req, timeout=120) as r:
+        pagina = r.read().decode("utf-8", "replace")
+
+    def texto(patron, bloque):
+        m = re.search(patron, bloque, re.S)
+        return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", m.group(1))).split()) if m else ""
+
+    lista, vistos = [], set()
+    for b in re.split(r'(?=<div id="PU\d{8})', pagina)[1:]:
+        f = re.match(r'<div id="PU(\d{4})(\d{2})(\d{2})', b)
+        enlace = re.search(r'<a href="([^"]+)"', b)
+        titulo = texto(r'class="id-documento">(.*?)</div>', b)
+        if not (f and enlace and titulo.startswith("Resoluci")) or titulo in vistos:
+            continue
+        vistos.add(titulo)
+        url = CREG + urllib.parse.quote(html.unescape(enlace.group(1)))
+        detalle = texto(r'class="descripcion-documento">(.*?)</div>', b)
+        lista.append({"fecha": "-".join(f.groups()), "titulo": titulo,
+                      "detalle": detalle if detalle.startswith("Por ") else "", "url": url})
+    lista.sort(key=lambda x: x["fecha"], reverse=True)
+    if not lista:
+        raise ValueError("no se reconoció ninguna resolución en la página")
+    return {"fecha": lista[0]["fecha"], "lista": lista[:20]}
+
+
 def main():
     previo = json.loads(SALIDA.read_text(encoding="utf-8")) if SALIDA.exists() else {}
     sin, t = previo.get("sin", {}), previo.get("tec1", {})
@@ -145,10 +227,19 @@ def main():
     except Exception as e:
         print(f"[ERROR] combustible: {e!r} (se conserva el dato anterior)")
 
+    guardar(previo, "plantas", lambda: plantas(dict(sin.get("generacion", [])), previo.get("plantas", {})))
+
     if not exitos:  # sin respuesta de XM no se toca el archivo ni la hora de consulta
         print("[ERROR] XM no respondio. data.json queda como estaba.")
         sys.exit(1)
-    datos = {"generado": datetime.now(timezone.utc).isoformat(timespec="seconds"), "sin": sin, "tec1": t}
+    creg = previo.get("creg", {})
+    try:  # fuente distinta de XM: no cuenta para la hora de consulta a XM
+        creg = {**resoluciones(), "consultado": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        print(f"[OK] resoluciones CREG: {creg['fecha']} ({len(creg['lista'])})")
+    except Exception as e:
+        print(f"[ERROR] resoluciones CREG: {e!r} (se conserva la lista anterior)")
+    datos = {"generado": datetime.now(timezone.utc).isoformat(timespec="seconds"), "sin": sin, "tec1": t,
+             "plantas": previo.get("plantas", {}), "creg": creg}
     SALIDA.write_text(json.dumps(datos, ensure_ascii=False), encoding="utf-8")
 
 
