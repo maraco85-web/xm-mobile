@@ -120,7 +120,7 @@ function vistaPlantas(s,rango){
   let extra="";
   if(f&&sub!=="ter"){
     const d=P.dias[f],v=[...new Set(sub==="comb"?d.comb.map(x=>x[1]):Object.keys(d.gen).map(c=>(P.recursos[c]||[c,"OTROS"])[1]))].sort();
-    extra=`<select id="fFiltro" aria-label="Filtro">${op("",sub==="comb"?"Todos los combustibles":"Todos los tipos",filtro)}${v.map(x=>op(x,x,filtro)).join("")}</select>`;
+    extra=`<select id="fFiltro" aria-label="Filtro">${op("",sub==="comb"?"Todos":"Todos los tipos",filtro)}${v.map(x=>op(x,x,filtro)).join("")}</select>`;
   }
   return sel+`<div class="filtros"><select id="fDia" aria-label="Día">${fs.map(x=>op(x,fecha(x),f)).join("")}</select>${extra}<input id="fBusca" type="search" enterkeyhint="search" placeholder="Buscar planta" value="${esc(busca)}"></div><div class="grid"><button class="consultar full" data-ver="${ver?0:1}">${ver?"Cerrar lista":"Consultar"}</button>${ver?`<div class="card full" id="tabla">${tabla()}</div>`:""}</div>`+(sub==="gen"?rango+`<div class="grid">${kpi("Generación SIN",s.generacion,"GWh","#a855f7",1,true)+mezcla(s.mezcla)}</div>`:"");
 }
