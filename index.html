@@ -78,7 +78,7 @@ function mezcla(m){
 const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const plano=s=>s.normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase();
 const SUBS=[["gen","Generación"],["comb","Combustible"],["ter","Térmicas"]];
-const hay=d=>sub==="comb"?d.comb.length>0:sub==="ter"?Object.keys(d.disp).length>0:Object.keys(d.gen).length>0;
+const hay=d=>sub==="comb"?d.comb.length>0:sub==="ter"?Object.keys(d.disp).length>0&&Object.keys(d.gen).length>0:Object.keys(d.gen).length>0;
 const diasCon=()=>Object.keys(D?.plantas?.dias||{}).filter(f=>hay(D.plantas.dias[f])).sort().reverse();
 function tabla(){
   const P=D.plantas,fs=diasCon(),f=fs.includes(dia)?dia:fs[0];
