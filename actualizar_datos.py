@@ -188,8 +188,38 @@ def plantas(sistema, previo):
 CREG = "https://gestornormativo.creg.gov.co/gestor/entorno/"
 
 
+# Temas que Mao pidió seguir; se buscan en el epígrafe oficial
+TEMAS = (
+    ("Fenómeno del Niño", r"fen[oó]meno del ni[ñn]o|desabastecimiento|estrechez energ|baja hidrolog|"
+                          r"confiabilidad del suministro|asegurar el abastecimiento|excedentaria"),
+    ("Generación térmica", r"t[eé]rmic|cumplimiento de las obligaciones del cargo por confiabilidad|"
+                           r"desviaciones de las obligaciones de energ[ií]a firme|precio de escasez|"
+                           r"despacho de las plantas de generaci"),
+    ("Demanda del SIN", r"demanda no atendida|participaci[oó]n( activa)? de la demanda|reducci[oó]n de la demanda|"
+                        r"abastecimiento de energ|energ[ií]a(?: el[eé]ctrica)? excedentaria|excedentaria al sistema|racionamiento"),
+)
+
+
+def filtrar(lista):
+    """Resoluciones generales (serie 101) de esos temas, más las que modifican alguna de ellas."""
+    generales = []
+    for r in sorted(lista, key=lambda x: x["fecha"]):
+        m = re.search(r"\b101[ -](\d{3}\w?)", r["titulo"])
+        if m:
+            generales.append((m.group(1), r))
+    elegidas = {}
+    for numero, r in generales:
+        temas = [t for t, patron in TEMAS if re.search(patron, r["detalle"], re.I)]
+        if re.search(r"\bmodifica", r["detalle"], re.I):
+            for otro in re.findall(r"\b101[ -](\d{3}\w?) de", r["detalle"], re.I):
+                temas += [t for t in elegidas.get(otro, {}).get("temas", []) if t not in temas]
+        if temas:
+            elegidas[numero] = {**r, "temas": temas}
+    return sorted(elegidas.values(), key=lambda x: x["fecha"], reverse=True)
+
+
 def resoluciones():
-    """Últimas resoluciones CREG de energía eléctrica: número, epígrafe oficial y enlace."""
+    """Resoluciones CREG de este año sobre los temas seguidos: número, epígrafe oficial y enlace."""
     req = urllib.request.Request(CREG + "novedades_regulacion_servicio_energia_electrica.html",
                                  headers={"User-Agent": "xm-mobile (consulta de novedades, una vez por hora)"})
     with urllib.request.urlopen(req, timeout=120) as r:
@@ -211,10 +241,11 @@ def resoluciones():
         detalle = texto(r'class="descripcion-documento">(.*?)</div>', b)
         lista.append({"fecha": "-".join(f.groups()), "titulo": titulo,
                       "detalle": detalle if detalle.startswith("Por ") else "", "url": url})
-    lista.sort(key=lambda x: x["fecha"], reverse=True)
     if not lista:
         raise ValueError("no se reconoció ninguna resolución en la página")
-    return {"fecha": lista[0]["fecha"], "lista": lista[:20]}
+    anio = str(FIN.year)
+    elegidas = filtrar([r for r in lista if r["fecha"].startswith(anio)])
+    return {"fecha": max(r["fecha"] for r in lista), "anio": anio, "lista": elegidas}
 
 
 def main():

@@ -38,6 +38,7 @@ th:first-child,td:first-child{text-align:left}th:first-child{width:46%}
 tr.mia td{color:#38bdf8;font-weight:700}tr.tot td{font-weight:700;border-top:2px solid #334155}
 .consultar{width:100%;min-height:48px;border-radius:12px;border:0;background:#38bdf8;color:#02060f;font-weight:800;font-size:1rem}
 .mas{width:100%;min-height:44px;margin-top:10px;border-radius:12px;border:1px solid #1e293b;background:#0f172a;color:#38bdf8}
+.tema{display:inline-block;border:1px solid #38bdf8;color:#38bdf8;border-radius:8px;padding:1px 6px;font-size:.68rem;margin:0 4px 4px 0}
 .res{display:block;color:#fff;text-decoration:none}.res p{font-size:.82rem;color:#cbd5e1;margin-top:6px}
 .nuevo{background:#f59e0b;color:#02060f;border-radius:8px;padding:1px 6px;font-size:.65rem;font-weight:800;margin-left:6px}
 nav button{position:relative}nav button em{position:absolute;top:6px;left:56%;background:#ef4444;color:#fff;border-radius:9px;min-width:17px;font-style:normal;font-size:.65rem;font-weight:700;padding:1px 4px}
@@ -124,8 +125,8 @@ function vistaPlantas(s,rango){
   }
   return sel+`<div class="filtros"><select id="fDia" aria-label="Día">${fs.map(x=>op(x,fecha(x),f)).join("")}</select>${extra}<input id="fBusca" type="search" enterkeyhint="search" placeholder="Buscar planta" value="${esc(busca)}"></div><div class="grid"><button class="consultar full" data-ver="${ver?0:1}">${ver?"Cerrar lista":"Consultar"}</button>${ver?`<div class="card full" id="tabla">${tabla()}</div>`:""}</div>`+(sub==="gen"?rango+`<div class="grid">${kpi("Generación SIN",s.generacion,"GWh","#a855f7",1,true)+mezcla(s.mezcla)}</div>`:"");
 }
-function leidas(){try{return JSON.parse(localStorage.getItem("creg_leidas"))}catch(e){return null}}
-function guardarLeidas(){try{localStorage.setItem("creg_leidas",JSON.stringify((D?.creg?.lista||[]).map(x=>x.titulo)))}catch(e){}}
+function leidas(){try{return JSON.parse(localStorage.getItem("creg_leidas2"))}catch(e){return null}}
+function guardarLeidas(){try{localStorage.setItem("creg_leidas2",JSON.stringify((D?.creg?.lista||[]).map(x=>x.titulo)))}catch(e){}}
 function sinLeer(){
   const l=D?.creg?.lista||[],v=leidas();
   if(!v){if(l.length)guardarLeidas();return[]}
@@ -136,9 +137,9 @@ function vistaAvisos(){
   const c=D.creg||{};
   const lista=(c.lista||[]).map(r=>{
     const url=r.url.startsWith("https://gestornormativo.creg.gov.co/")?r.url:"#";
-    return `<a class="card full res" href="${esc(url)}" target="_blank" rel="noopener"><b class="t">${esc(r.titulo)}${nuevas.includes(r.titulo)?'<span class="nuevo">NUEVA</span>':""}</b><div class="mut">Publicada ${fecha(r.fecha)} · abrir en CREG ›</div>${r.detalle?`<p>${esc(r.detalle)}</p>`:""}</a>`;
-  }).join("")||`<div class="card full"><div class="mut">Sin lista todavía. Consulta directamente en el sitio de la CREG.</div></div>`;
-  return `<div class="grid">${ido("Eventos de frecuencia del SIN","XM los publica en el Informe Diario de Operación (sección Variaciones de frecuencia). Esta app no los lee ni avisa automáticamente.")}<div class="full mut">Resoluciones de energía eléctrica. Las expide la CREG (no XM).${c.consultado?` Consultado el ${new Date(c.consultado).toLocaleDateString("es-CO",{day:"numeric",month:"short"})}.`:""}</div>${lista}</div>`;
+    return `<a class="card full res" href="${esc(url)}" target="_blank" rel="noopener"><b class="t">${esc(r.titulo)}${nuevas.includes(r.titulo)?'<span class="nuevo">NUEVA</span>':""}</b><div class="mut">Publicada ${fecha(r.fecha)} · abrir en CREG ›</div>${(r.temas||[]).length?`<div style="margin-top:6px">${r.temas.map(x=>`<span class="tema">${esc(x)}</span>`).join("")}</div>`:""}${r.detalle?`<p>${esc(r.detalle)}</p>`:""}</a>`;
+  }).join("")||`<div class="card full"><div class="mut">Sin resoluciones de estos temas en la lista. Consulta directamente en el sitio de la CREG.</div></div>`;
+  return `<div class="grid">${ido("Eventos de frecuencia del SIN","XM los publica en el Informe Diario de Operación (sección Variaciones de frecuencia). Esta app no los lee ni avisa automáticamente.")}<div class="full mut">Resoluciones CREG ${c.anio?"de "+c.anio:""} sobre fenómeno del Niño, generación térmica y demanda del SIN (${(c.lista||[]).length}). Filtro automático por el título oficial.${c.consultado?` Consultado el ${new Date(c.consultado).toLocaleDateString("es-CO",{day:"numeric",month:"short"})}.`:""}</div>${lista}</div>`;
 }
 const par=(a,b)=>`<div class="fila" style="padding:6px 0;border-bottom:1px solid #1e293b"><span>${a}</span><span>${b}</span></div>`;
 const mwh=v=>v==null?"—":num(v)+" MWh";
