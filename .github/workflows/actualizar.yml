@@ -1,7 +1,7 @@
 name: Actualizar datos XM
 on:
   schedule:
-    - cron: "17 11,15,19,23 * * *"
+    - cron: "17 * * * *"
   workflow_dispatch:
 permissions:
   contents: write
