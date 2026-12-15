@@ -1,14 +1,21 @@
 name: Actualizar datos XM
 on:
   schedule:
-    - cron: "17 * * * *"
+    - cron: "7 * * * *"
+    - cron: "22 * * * *"
+    - cron: "37 * * * *"
+    - cron: "52 * * * *"
   workflow_dispatch:
 permissions:
   contents: write
   pages: write
+concurrency:
+  group: actualizar-datos
+  cancel-in-progress: false
 jobs:
   datos:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - run: python3 actualizar_datos.py
@@ -17,6 +24,7 @@ jobs:
           git config user.email "actions@users.noreply.github.com"
           git add data.json
           git diff --cached --quiet || git commit -m "Datos XM"
+          git pull --rebase -q || true
           git push
       - run: gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
         env:
