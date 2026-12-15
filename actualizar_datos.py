@@ -1,7 +1,7 @@
 """Genera data.json para la app móvil. Solo librería estándar.
 Uso: python actualizar_datos.py
 Datos de la API pública de XM y resoluciones del Gestor Normativo de la CREG. No genera valores de relleno."""
-import html, json, re, sys, urllib.parse, urllib.request
+import html, json, re, socket, sys, urllib.parse, urllib.request
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -9,6 +9,7 @@ from pathlib import Path
 AQUI = Path(__file__).resolve().parent
 SALIDA = AQUI / "data.json"
 RECURSO = "TEC1"
+socket.setdefaulttimeout(40)
 API = "https://servapibi.xm.com.co/"
 FIN = date.today()
 INI = FIN - timedelta(days=39)
@@ -17,8 +18,14 @@ INI = FIN - timedelta(days=39)
 def post(ruta, cuerpo):
     req = urllib.request.Request(API + ruta, data=json.dumps(cuerpo).encode(),
                                  headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=120) as r:
-        return json.loads(r.read().decode("utf-8"))
+    for intento in range(3):  # XM a veces tarda o corta la conexión: se reintenta con espera corta
+        try:
+            with urllib.request.urlopen(req, timeout=40) as r:
+                return json.loads(r.read().decode("utf-8"))
+        except Exception as e:
+            if intento == 2:
+                raise
+            print(f"[REINTENTO] {ruta}: {e!r}")
 
 
 def pedir(ruta, metrica, entidad):
@@ -222,7 +229,7 @@ def resoluciones():
     """Resoluciones CREG de este año sobre los temas seguidos: número, epígrafe oficial y enlace."""
     req = urllib.request.Request(CREG + "novedades_regulacion_servicio_energia_electrica.html",
                                  headers={"User-Agent": "xm-mobile (consulta de novedades, una vez por hora)"})
-    with urllib.request.urlopen(req, timeout=120) as r:
+    with urllib.request.urlopen(req, timeout=40) as r:
         pagina = r.read().decode("utf-8", "replace")
 
     def texto(patron, bloque):
