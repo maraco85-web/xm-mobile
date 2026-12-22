@@ -300,6 +300,14 @@ def main():
         fuera = sorted(f for f, x in decl.items() if not any(x))
         t["fuera"] = fuera
         print(f"[OK] fuera de servicio (declarada 0): {fuera[0] + ' a ' + fuera[-1] + ' (' + str(len(fuera)) + ' dias)' if fuera else 'ninguno'}")
+        # generación real parcial en un día fuera de servicio (p. ej. 9-dic: pocas horas antes del paro): se suma tal cual
+        parciales = {f: round(sum(x) / 1000, 2) for (f, _), x in pedir_recurso("Gene", "Recurso").items()
+                     if f in fuera and x and len(x) < 24}
+        if parciales:
+            g = dict(t.get("gen", []))
+            g.update(parciales)
+            t["gen"] = [[f, v] for f, v in sorted(g.items())]
+            print(f"[OK] generacion parcial en dias fuera de servicio: {parciales}")
         for nombre in ("gen", "prog", "redesp", "disp"):
             d = dict(t.get(nombre, []))
             for f in fuera:
