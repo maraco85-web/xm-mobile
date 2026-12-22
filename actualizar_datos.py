@@ -130,9 +130,10 @@ def pedir_recurso(metrica, entidad):
     return out
 
 
-def por_dia(metrica, funcion):
+def por_dia(metrica, funcion, parcial=False):
+    # parcial=True: en el despacho programado las horas sin unidad despachada vienen en blanco (= 0 MWh)
     return sorted((f, round(funcion(x), 2))
-                  for (f, _), x in pedir_recurso(metrica, "Recurso").items() if len(x) == 24)
+                  for (f, _), x in pedir_recurso(metrica, "Recurso").items() if len(x) == 24 or (parcial and x))
 
 
 def combustible():
@@ -285,9 +286,9 @@ def main():
     g = dict(sin.get("generacion", []))
     sin["demanda"] = [[f, v] for f, v in sin.get("demanda", []) if f in g and v >= 0.85 * g[f]]
     guardar(t, "gen", lambda: por_dia("Gene", lambda x: sum(x) / 1000))
-    guardar(t, "prog", lambda: por_dia("GeneProgDesp", lambda x: sum(x) / 1000))
+    guardar(t, "prog", lambda: por_dia("GeneProgDesp", lambda x: sum(x) / 1000, parcial=True))
     guardar(t, "disp", lambda: por_dia("DispoReal", lambda x: sum(x) / len(x) / 1000))
-    guardar(t, "redesp", lambda: por_dia("GeneProgRedesp", lambda x: sum(x) / 1000))
+    guardar(t, "redesp", lambda: por_dia("GeneProgRedesp", lambda x: sum(x) / 1000, parcial=True))
     guardar(t, "oef", lambda: diario("ObligEnerFirme", "Recurso", RECURSO, escala=1e-3))
     # disponibilidad 0 en un día con generación (o sin ella publicada) es un dato que XM aún no carga
     real = dict(t.get("gen", []))
