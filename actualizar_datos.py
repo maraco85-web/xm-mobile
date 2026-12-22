@@ -15,12 +15,12 @@ FIN = date.today()
 INI = FIN - timedelta(days=39)
 
 
-def post(ruta, cuerpo):
+def post(ruta, cuerpo, espera=40):
     req = urllib.request.Request(API + ruta, data=json.dumps(cuerpo).encode(),
                                  headers={"Content-Type": "application/json"})
     for intento in range(3):  # XM a veces tarda o corta la conexión: se reintenta con espera corta
         try:
-            with urllib.request.urlopen(req, timeout=40) as r:
+            with urllib.request.urlopen(req, timeout=espera) as r:
                 return json.loads(r.read().decode("utf-8"))
         except Exception as e:
             if intento == 2:
@@ -113,12 +113,12 @@ def pedir_recurso(metrica, entidad):
     out = {}
     a = INI
     while a <= FIN:
-        b = min(a + timedelta(days=29), FIN)
+        b = min(a + timedelta(days=9), FIN)  # tramos cortos: por planta XM responde lento
         cuerpo = {"MetricId": metrica, "Entity": entidad,
                   "StartDate": a.isoformat(), "EndDate": b.isoformat()}
         if entidad == "Recurso":
             cuerpo["Filter"] = [RECURSO]
-        for it in post("hourly", cuerpo).get("Items", []):
+        for it in post("hourly", cuerpo, espera=100).get("Items", []):
             for e in it.get("HourlyEntities", []):
                 v = e["Values"]
                 if RECURSO not in (v.get("code"), v.get("Name")):
