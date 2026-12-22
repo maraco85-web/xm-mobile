@@ -150,11 +150,13 @@ function vistaResumen(s,t){
   const real=new Map(t.gen||[]),prog=new Map(t.prog||[]),re=new Map(t.redesp||[]),oef=new Map(t.oef||[]);
   const nota=x=>`<div class="mut" style="margin-top:8px">${x}</div>`;
   let h="";
-  const f=[...real.keys()].filter(x=>re.has(x)||prog.has(x)).sort().at(-1);
+  const fu=new Set(t.fuera||[]),f=[...new Set([...prog.keys(),...re.keys()])].sort().at(-1);
   if(f){
     const hoy=(t.redesp||[]).at(-1);
-    h+=tarjeta(`TEC1 · programado vs real · ${fecha(f)}`,par("Despacho programado",mwh(prog.get(f)))+par("Redespacho",mwh(re.get(f)))+par("Generación real",`<b>${mwh(real.get(f))}</b>`)+par("Desviación vs redespacho",`<b>${dif(real.get(f),re.get(f))}</b>`)+par("Desviación vs despacho",dif(real.get(f),prog.get(f)))+(hoy&&hoy[0]>f?par(`Redespacho del ${fecha(hoy[0])}`,mwh(hoy[1])):"")+nota("Desviación neta del día calculada por la app; no es la desviación liquidada por XM."));
+    h+=tarjeta(`TEC1 · programado vs real · ${fecha(f)}`,par("Despacho programado",mwh(prog.get(f)))+par("Redespacho",mwh(re.get(f)))+par("Generación real",real.has(f)?`<b>${mwh(real.get(f))}</b>`:"Pendiente XM")+(real.has(f)?par("Desviación vs redespacho",`<b>${dif(real.get(f),re.get(f))}</b>`)+par("Desviación vs despacho",dif(real.get(f),prog.get(f))):"")+(hoy&&hoy[0]>f?par(`Redespacho del ${fecha(hoy[0])}`,mwh(hoy[1])):"")+nota("Desviación neta del día calculada por la app; no es la desviación liquidada por XM."));
   }else h+=sinDato("TEC1 · programado vs real");
+  const fs=[...fu].sort(),fl=fs.length?`TEC1 fuera de servicio (XM declara 0 MW): ${fecha(fs[0])} a ${fecha(fs.at(-1))}`:"";
+  if(fl)h+=tarjeta("TEC1 · estado",`<div style="color:#f59e0b;font-weight:700;font-size:1.05rem;margin-top:6px">${fl}</div>`+nota("Dato real de XM: disponibilidad declarada 0 las 24 h. Los días en 0 son fuera de servicio, no falta de actualización."));
   const d=(t.disp||[]).at(-1);
   h+=d?tarjeta(`TEC1 · disponibilidad real · ${fecha(d[0])}`,`<div class="val" style="color:#22c55e">${num(d[1],1)} <small>MW promedio</small></div><div class="mut">Equivale a ${num(d[1]*24)} MWh en 24 h</div>`):sinDato("TEC1 · disponibilidad real");
   const o=(t.oef||[]).at(-1);

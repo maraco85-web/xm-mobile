@@ -292,6 +292,20 @@ def main():
     # disponibilidad 0 en un día con generación (o sin ella publicada) es un dato que XM aún no carga
     real = dict(t.get("gen", []))
     t["disp"] = [[f, v] for f, v in t.get("disp", []) if v or real.get(f) == 0]
+    # Fuera de servicio: XM declara disponibilidad 0 las 24 h. Es un dato real (no un retraso de publicación):
+    # los días sin dato de generación/despacho/disponibilidad se completan con 0 solo en esos días.
+    try:
+        decl = {f: x for (f, _), x in pedir_recurso("DispoDeclarada", "Recurso").items() if len(x) == 24}
+        fuera = sorted(f for f, x in decl.items() if not any(x))
+        t["fuera"] = fuera
+        print(f"[OK] fuera de servicio (declarada 0): {fuera[0] + ' a ' + fuera[-1] + ' (' + str(len(fuera)) + ' dias)' if fuera else 'ninguno'}")
+        for nombre in ("gen", "prog", "redesp", "disp"):
+            d = dict(t.get(nombre, []))
+            for f in fuera:
+                d.setdefault(f, 0.0)
+            t[nombre] = [[f, v] for f, v in sorted(d.items())]
+    except Exception as e:
+        print(f"[ERROR] fuera de servicio: {e!r} (se conserva el dato anterior)")
     try:
         comb = combustible()
         mbtu = {f: sum(c.values()) for f, c in comb.items()}
