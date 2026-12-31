@@ -208,26 +208,29 @@ TEMAS = (
 )
 
 
+CREG_DESDE = 2026  # Mao pidió conservar las de 2026 junto con las de los años siguientes
+
+
 def filtrar(lista):
     """Resoluciones generales (serie 101) de esos temas, más las que modifican alguna de ellas."""
     generales = []
     for r in sorted(lista, key=lambda x: x["fecha"]):
         m = re.search(r"\b101[ -](\d{3}\w?)", r["titulo"])
         if m:
-            generales.append((m.group(1), r))
+            generales.append(((m.group(1), r["fecha"][:4]), r))  # la numeración se repite entre años
     elegidas = {}
     for numero, r in generales:
         temas = [t for t, patron in TEMAS if re.search(patron, r["detalle"], re.I)]
         if re.search(r"\bmodifica", r["detalle"], re.I):
-            for otro in re.findall(r"\b101[ -](\d{3}\w?) de", r["detalle"], re.I):
+            for otro in re.findall(r"\b101[ -](\d{3}\w?) de (\d{4})", r["detalle"], re.I):
                 temas += [t for t in elegidas.get(otro, {}).get("temas", []) if t not in temas]
         if temas:
             elegidas[numero] = {**r, "temas": temas}
     return sorted(elegidas.values(), key=lambda x: x["fecha"], reverse=True)
 
 
-def resoluciones():
-    """Resoluciones CREG de este año sobre los temas seguidos: número, epígrafe oficial y enlace."""
+def resoluciones(previas=()):
+    """Resoluciones CREG desde 2026 sobre los temas seguidos: número, epígrafe oficial y enlace."""
     req = urllib.request.Request(CREG + "novedades_regulacion_servicio_energia_electrica.html",
                                  headers={"User-Agent": "xm-mobile (consulta de novedades, una vez por hora)"})
     with urllib.request.urlopen(req, timeout=40) as r:
@@ -251,8 +254,11 @@ def resoluciones():
                       "detalle": detalle if detalle.startswith("Por ") else "", "url": url})
     if not lista:
         raise ValueError("no se reconoció ninguna resolución en la página")
-    anio = str(FIN.year)
-    elegidas = filtrar([r for r in lista if r["fecha"].startswith(anio)])
+    anio = str(CREG_DESDE) if FIN.year == CREG_DESDE else f"{CREG_DESDE} a {FIN.year}"
+    # se conservan las ya guardadas por si la página de la CREG deja de listarlas
+    juntas = {r["titulo"]: r for r in previas}
+    juntas.update({r["titulo"]: r for r in filtrar([r for r in lista if r["fecha"] >= str(CREG_DESDE)])})
+    elegidas = sorted(juntas.values(), key=lambda x: x["fecha"], reverse=True)
     return {"fecha": max(r["fecha"] for r in lista), "anio": anio, "lista": elegidas}
 
 
@@ -333,7 +339,7 @@ def main():
         sys.exit(1)
     creg = previo.get("creg", {})
     try:  # fuente distinta de XM: no cuenta para la hora de consulta a XM
-        creg = {**resoluciones(), "consultado": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        creg = {**resoluciones(creg.get("lista", [])), "consultado": datetime.now(timezone.utc).isoformat(timespec="seconds")}
         print(f"[OK] resoluciones CREG: {creg['fecha']} ({len(creg['lista'])})")
     except Exception as e:
         print(f"[ERROR] resoluciones CREG: {e!r} (se conserva la lista anterior)")

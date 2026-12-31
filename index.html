@@ -56,6 +56,11 @@ let sub="gen",dia="",filtro="",busca="",todas=false,ver=false,nuevas=[];
 const $=id=>document.getElementById(id);
 const num=(v,d=0)=>v.toLocaleString("es-CO",{maximumFractionDigits:d,minimumFractionDigits:d});
 const fecha=s=>new Date(s+"T12:00:00").toLocaleDateString("es-CO",{day:"numeric",month:"short"});
+function hace(s){
+  const h=new Date(),n=Math.round((Date.UTC(h.getFullYear(),h.getMonth(),h.getDate())-Date.parse(s+"T00:00:00Z"))/864e5);
+  return n===0?"hoy":`${n>0?"hace":"en"} ${Math.abs(n)} día${Math.abs(n)===1?"":"s"}`;
+}
+const cuando=s=>`${fecha(s)} · ${hace(s)}`;
 function grafico(s,color,d){
   const p=s.slice(-dias);if(p.length<2)return"";
   const v=p.map(x=>x[1]),mn=Math.min(...v),mx=Math.max(...v),r=mx-mn||1;
@@ -70,13 +75,13 @@ function kpi(titulo,s,unidad,color,d=0,full=false,aviso=""){
   const [f,v]=s.at(-1),a=s.at(-2);
   const pp=unidad==="%";
   const delta=a&&(pp||a[1])?(pp?v-a[1]:(v/a[1]-1)*100):null;
-  return `<div class="${c}"><b class="t">${titulo}</b><div class="val" style="color:${color}">${num(v,d)} <small>${unidad}</small></div><div class="mut">${fecha(f)}${delta===null?"":` · ${delta>=0?"▲":"▼"} ${num(Math.abs(delta),1)} ${pp?"p.p.":"%"}`}</div>${aviso?`<div class="mut" style="margin-top:6px;color:#f59e0b">${aviso}</div>`:""}${full?grafico(s,color,d):""}</div>`;
+  return `<div class="${c}"><b class="t">${titulo}</b><div class="val" style="color:${color}">${num(v,d)} <small>${unidad}</small></div><div class="mut">${cuando(f)}${delta===null?"":` · ${delta>=0?"▲":"▼"} ${num(Math.abs(delta),1)} ${pp?"p.p.":"%"}`}</div>${aviso?`<div class="mut" style="margin-top:6px;color:#f59e0b">${aviso}</div>`:""}${full?grafico(s,color,d):""}</div>`;
 }
 function mezcla(m){
   if(!m)return `<div class="card full"><b class="t">Mezcla de generación</b><div class="mut">Sin dato todavía</div></div>`;
   const e=Object.entries(m.gwh).sort((a,b)=>b[1]-a[1]),t=e.reduce((a,x)=>a+x[1],0);
   const col={HIDRAULICA:"#38bdf8",TERMICA:"#f59e0b",SOLAR:"#facc15",EOLICA:"#22c55e"};
-  return `<div class="card full"><b class="t">Mezcla de generación · ${fecha(m.fecha)}</b><br>${e.map(([k,v])=>`<div class="fila"><span>${k.replace(/[<>&]/g,"")}</span><span>${num(v,1)} GWh · ${num(v/t*100,1)} %</span></div><div class="barra"><i style="width:${v/t*100}%;background:${col[k]||"#a855f7"}"></i></div>`).join("")}</div>`;
+  return `<div class="card full"><b class="t">Mezcla de generación · ${cuando(m.fecha)}</b><br>${e.map(([k,v])=>`<div class="fila"><span>${k.replace(/[<>&]/g,"")}</span><span>${num(v,1)} GWh · ${num(v/t*100,1)} %</span></div><div class="barra"><i style="width:${v/t*100}%;background:${col[k]||"#a855f7"}"></i></div>`).join("")}</div>`;
 }
 const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const plano=s=>s.normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase();
@@ -111,7 +116,7 @@ function tabla(){
   }
   if(!filas.length)return `<b class="t">Sin resultados para ese filtro</b>`;
   const ver=todas||busca?filas:filas.slice(0,25);
-  return `<b class="t">${SUBS.find(x=>x[0]===sub)[1]} · ${fecha(f)}</b><table><thead><tr>${cab.map(c=>`<th>${c}</th>`).join("")}</tr></thead><tbody>${ver.map(([c,v])=>`<tr class="${c==="TEC1"?"mia":""}"><td>${esc(nom(c))}</td>${v.map(x=>`<td>${x}</td>`).join("")}</tr>`).join("")}<tr class="tot"><td>Total</td>${total.map(x=>`<td>${x}</td>`).join("")}</tr></tbody></table>${ver.length<filas.length?`<button class="mas" data-todas="1">Ver las ${filas.length} filas</button>`:""}<div class="mut" style="margin-top:8px">${nota}</div>`;
+  return `<b class="t">${SUBS.find(x=>x[0]===sub)[1]} · ${cuando(f)}</b><table><thead><tr>${cab.map(c=>`<th>${c}</th>`).join("")}</tr></thead><tbody>${ver.map(([c,v])=>`<tr class="${c==="TEC1"?"mia":""}"><td>${esc(nom(c))}</td>${v.map(x=>`<td>${x}</td>`).join("")}</tr>`).join("")}<tr class="tot"><td>Total</td>${total.map(x=>`<td>${x}</td>`).join("")}</tr></tbody></table>${ver.length<filas.length?`<button class="mas" data-todas="1">Ver las ${filas.length} filas</button>`:""}<div class="mut" style="margin-top:8px">${nota}</div>`;
 }
 function vistaPlantas(s,rango){
   const sel=`<div class="rango">${SUBS.map(([k,n])=>`<button data-s="${k}" class="${k===sub?"on":""}">${n}</button>`).join("")}</div>`;
@@ -138,7 +143,7 @@ function vistaAvisos(){
   const c=D.creg||{};
   const lista=(c.lista||[]).map(r=>{
     const url=r.url.startsWith("https://gestornormativo.creg.gov.co/")?r.url:"#";
-    return `<a class="card full res" href="${esc(url)}" target="_blank" rel="noopener"><b class="t">${esc(r.titulo)}${nuevas.includes(r.titulo)?'<span class="nuevo">NUEVA</span>':""}</b><div class="mut">Publicada ${fecha(r.fecha)} · abrir en CREG ›</div>${(r.temas||[]).length?`<div style="margin-top:6px">${r.temas.map(x=>`<span class="tema">${esc(x)}</span>`).join("")}</div>`:""}${r.detalle?`<p>${esc(r.detalle)}</p>`:""}</a>`;
+    return `<a class="card full res" href="${esc(url)}" target="_blank" rel="noopener"><b class="t">${esc(r.titulo)}${nuevas.includes(r.titulo)?'<span class="nuevo">NUEVA</span>':""}</b><div class="mut">Publicada ${cuando(r.fecha)} · abrir en CREG ›</div>${(r.temas||[]).length?`<div style="margin-top:6px">${r.temas.map(x=>`<span class="tema">${esc(x)}</span>`).join("")}</div>`:""}${r.detalle?`<p>${esc(r.detalle)}</p>`:""}</a>`;
   }).join("")||`<div class="card full"><div class="mut">Sin resoluciones de estos temas en la lista. Consulta directamente en el sitio de la CREG.</div></div>`;
   return `<div class="grid"><div class="full mut">Resoluciones CREG ${c.anio?"de "+c.anio:""} sobre fenómeno del Niño, generación térmica y demanda del SIN (${(c.lista||[]).length}). Filtro automático por el título oficial.${c.consultado?` Consultado el ${new Date(c.consultado).toLocaleDateString("es-CO",{day:"numeric",month:"short"})}.`:""}</div>${lista}</div>`;
 }
@@ -154,21 +159,23 @@ function vistaResumen(s,t){
   const fu=new Set(t.fuera||[]),f=[...new Set([...prog.keys(),...re.keys()])].sort().at(-1);
   if(f){
     const hoy=(t.redesp||[]).at(-1);
-    h+=tarjeta(`TEC1 · programado vs real · ${fecha(f)}`,par("Despacho programado",mwh(prog.get(f)))+par("Redespacho",mwh(re.get(f)))+par("Generación real",real.has(f)?`<b>${mwh(real.get(f))}</b>`:"Pendiente XM")+(real.has(f)?par("Desviación vs redespacho",`<b>${dif(real.get(f),re.get(f))}</b>`)+par("Desviación vs despacho",dif(real.get(f),prog.get(f))):"")+(hoy&&hoy[0]>f?par(`Redespacho del ${fecha(hoy[0])}`,mwh(hoy[1])):"")+nota("Desviación neta del día calculada por la app; no es la desviación liquidada por XM."));
+    h+=tarjeta(`TEC1 · programado vs real · ${cuando(f)}`,par("Despacho programado",mwh(prog.get(f)))+par("Redespacho",mwh(re.get(f)))+par("Generación real",real.has(f)?`<b>${mwh(real.get(f))}</b>`:"Pendiente XM")+(real.has(f)?par("Desviación vs redespacho",`<b>${dif(real.get(f),re.get(f))}</b>`)+par("Desviación vs despacho",dif(real.get(f),prog.get(f))):"")+(hoy&&hoy[0]>f?par(`Redespacho del ${fecha(hoy[0])}`,mwh(hoy[1])):"")+nota("Desviación neta del día calculada por la app; no es la desviación liquidada por XM."));
   }else h+=sinDato("TEC1 · programado vs real");
-  const fs=[...fu].sort(),fl=fs.length?`TEC1 fuera de servicio (XM declara 0 MW): ${fecha(fs[0])} a ${fecha(fs.at(-1))}`:"";
+  const fs=[...fu].sort(),ud=(t.disp||[]).at(-1);
+  while(fs.length>1&&(Date.parse(fs.at(-1))-Date.parse(fs[0]))/864e5!==fs.length-1)fs.shift(); // último paro continuo
+  const volvio=fs.length&&ud&&ud[0]>fs.at(-1)&&ud[1]>0,fl=fs.length&&!volvio?`TEC1 fuera de servicio (XM declara 0 MW): ${fecha(fs[0])} a ${fecha(fs.at(-1))}`:"";
   if(fl)h+=tarjeta("TEC1 · estado",`<div style="color:#f59e0b;font-weight:700;font-size:1.05rem;margin-top:6px">${fl}</div>`+nota("Dato real de XM: disponibilidad declarada 0 las 24 h. Los días en 0 son fuera de servicio, no falta de actualización."));
   const d=(t.disp||[]).at(-1);
-  h+=d?tarjeta(`TEC1 · disponibilidad real · ${fecha(d[0])}`,`<div class="val" style="color:#22c55e">${num(d[1],1)} <small>MW promedio</small></div><div class="mut">Equivale a ${num(d[1]*24)} MWh en 24 h</div>`):sinDato("TEC1 · disponibilidad real");
+  h+=d?tarjeta(`TEC1 · disponibilidad real · ${cuando(d[0])}`,`<div class="val" style="color:#22c55e">${num(d[1],1)} <small>MW promedio</small></div><div class="mut">Equivale a ${num(d[1]*24)} MWh en 24 h</div>`):sinDato("TEC1 · disponibilidad real");
   const o=(t.oef||[]).at(-1);
   if(o){
     const [fo,v]=o,g=real.get(fo),bm=new Map(s.bolsa_max||[]).get(fo),pe=new Map(s.escasez||[]).get(fo);
     const filas=(t.oef||[]).slice(-7).reverse().map(([x,y])=>{const r=real.get(x);return `<tr><td>${fecha(x)}</td><td>${num(y)}</td><td>${r==null?"—":num(r)}</td><td>${r==null?"—":(r-y>=0?"+":"−")+num(Math.abs(r-y))}</td></tr>`}).join("");
-    h+=tarjeta(`OEF TERMOEMCALI · ${fecha(fo)}`,`<div class="val" style="color:#38bdf8">${num(v)} <small>MWh/día</small></div>`+par("Generación real ese día",mwh(g))+par("Real frente a OEF",`<b>${dif(g,v)}</b>`)+par("Bolsa, hora más cara",bm==null?"—":num(bm)+" COP/kWh")+par("Escasez de activación",pe==null?"—":num(pe)+" COP/kWh")+`<table><thead><tr><th style="width:25%">Día</th><th>OEF MWh</th><th>Real MWh</th><th>Dif.</th></tr></thead><tbody>${filas}</tbody></table>`+nota("La OEF se hace exigible cuando la bolsa supera el precio de escasez de activación de la obligación. La comparación es de referencia, no es la liquidación del Cargo por Confiabilidad."));
+    h+=tarjeta(`OEF TERMOEMCALI · ${cuando(fo)}`,`<div class="val" style="color:#38bdf8">${num(v)} <small>MWh/día</small></div>`+par("Generación real ese día",mwh(g))+par("Real frente a OEF",`<b>${dif(g,v)}</b>`)+par("Bolsa, hora más cara",bm==null?"—":num(bm)+" COP/kWh")+par("Escasez de activación",pe==null?"—":num(pe)+" COP/kWh")+`<table><thead><tr><th style="width:25%">Día</th><th>OEF MWh</th><th>Real MWh</th><th>Dif.</th></tr></thead><tbody>${filas}</tbody></table>`+nota("La OEF se hace exigible cuando la bolsa supera el precio de escasez de activación de la obligación. La comparación es de referencia, no es la liquidación del Cargo por Confiabilidad."));
   }else h+=sinDato("OEF TERMOEMCALI");
   const ap=(s.aportes||[]).at(-1),pc=ap&&new Map(s.aportes_pct||[]).get(ap[0]);
   h+=kpi("Reserva hídrica",s.reserva,"%","#38bdf8",1);
-  h+=ap?`<div class="card"><b class="t">Aportes hídricos</b><div class="val" style="color:#22c55e">${num(ap[1],1)} <small>GWh</small></div><div class="mut">${fecha(ap[0])}${pc==null?"":` · ${num(pc,1)} % de la media histórica`}</div></div>`:kpi("Aportes hídricos",null);
+  h+=ap?`<div class="card"><b class="t">Aportes hídricos</b><div class="val" style="color:#22c55e">${num(ap[1],1)} <small>GWh</small></div><div class="mut">${cuando(ap[0])}${pc==null?"":` · ${num(pc,1)} % de la media histórica`}</div></div>`:kpi("Aportes hídricos",null);
   return `<div class="grid">${h}</div>`;
 }
 function pintar(){
@@ -178,7 +185,7 @@ function pintar(){
   const s=D.sin||{},t=D.tec1||{};
   const rango=`<div class="rango">${[7,30].map(n=>`<button data-r="${n}" class="${n===dias?"on":""}">${n} días</button>`).join("")}</div>`;
   const V={
-    inicio:["Sistema",`<a class="card full" href="https://sinergox.xm.com.co/demand/real-demand/real-time-demand" target="_blank" rel="noopener" style="text-decoration:none;color:#fff;display:block;border-color:#38bdf8"><b class="t">⚡ Demanda en tiempo real</b><div class="mut" style="margin-top:6px">Abrir la gráfica oficial en Sinergox (XM) ›</div></a>`+kpi("Reserva hídrica",s.reserva,"%","#38bdf8",1)+kpi("Precio de bolsa",s.precio,"COP/kWh","#f59e0b")+kpi("Demanda SIN",s.demanda,"GWh","#22c55e",1)+kpi("Generación SIN",s.generacion,"GWh","#a855f7",1)+kpi("TEC1 generación",t.gen,"MWh","#38bdf8",0,true)],
+    inicio:["Sistema",`<a class="card full" href="https://sinergox.xm.com.co/demand/real-demand/real-time-demand" target="_blank" rel="noopener" style="text-decoration:none;color:#fff;display:block;border-color:#38bdf8"><b class="t">⚡ Demanda en tiempo real</b><div class="mut" style="margin-top:6px">Abrir la gráfica oficial en Sinergox (XM) ›</div></a>`+ido("📄 IDO de ayer (XM)","Informe diario de operación. Al abrir, elige la fecha y toca Ver.")+kpi("Reserva hídrica",s.reserva,"%","#38bdf8",1)+kpi("Precio de bolsa",s.precio,"COP/kWh","#f59e0b")+kpi("Demanda SIN",s.demanda,"GWh","#22c55e",1)+kpi("Generación SIN",s.generacion,"GWh","#a855f7",1)+kpi("TEC1 generación",t.gen,"MWh","#38bdf8",0,true)],
     mercado:["Mercado",kpi("Precio de bolsa (promedio diario)",s.precio,"COP/kWh","#f59e0b",0,true)+kpi("Demanda SIN",s.demanda,"GWh","#22c55e",1,true)+kpi("Reserva hídrica",s.reserva,"%","#38bdf8",1,true)],
     tec1:["TERMOEMCALI (TEC1)",kpi("Generación real",t.gen,"MWh","#38bdf8",0,true)+kpi("Disponibilidad promedio",t.disp,"MW","#22c55e",1,true)+kpi("Programado",t.prog,"MWh","#a855f7")+kpi("Combustible líquido",t.liquido,"%","#f59e0b",1,false,sinCons(t.liquido,t))+kpi("Heat rate",t.heat,"BTU/kWh","#f59e0b",0,true,sinCons(t.heat,t))]
   };
