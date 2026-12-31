@@ -174,7 +174,7 @@ function vistaResumen(s,t){
     h+=tarjeta(`OEF TERMOEMCALI · ${cuando(fo)}`,`<div class="val" style="color:#38bdf8">${num(v)} <small>MWh/día</small></div>`+par("Generación real ese día",mwh(g))+par("Real frente a OEF",`<b>${dif(g,v)}</b>`)+par("Bolsa, hora más cara",bm==null?"—":num(bm)+" COP/kWh")+par("Escasez de activación",pe==null?"—":num(pe)+" COP/kWh")+`<table><thead><tr><th style="width:25%">Día</th><th>OEF MWh</th><th>Real MWh</th><th>Dif.</th></tr></thead><tbody>${filas}</tbody></table>`+nota("La OEF se hace exigible cuando la bolsa supera el precio de escasez de activación de la obligación. La comparación es de referencia, no es la liquidación del Cargo por Confiabilidad."));
   }else h+=sinDato("OEF TERMOEMCALI");
   const ap=(s.aportes||[]).at(-1),pc=ap&&new Map(s.aportes_pct||[]).get(ap[0]);
-  h+=kpi("Reserva hídrica",s.reserva,"%","#38bdf8",1);
+  h+=kpi("Nivel de embalse SIN",s.reserva,"%","#38bdf8",1);
   h+=ap?`<div class="card"><b class="t">Aportes hídricos</b><div class="val" style="color:#22c55e">${num(ap[1],1)} <small>GWh</small></div><div class="mut">${cuando(ap[0])}${pc==null?"":` · ${num(pc,1)} % de la media histórica`}</div></div>`:kpi("Aportes hídricos",null);
   return `<div class="grid">${h}</div>`;
 }
@@ -185,8 +185,8 @@ function pintar(){
   const s=D.sin||{},t=D.tec1||{};
   const rango=`<div class="rango">${[7,30].map(n=>`<button data-r="${n}" class="${n===dias?"on":""}">${n} días</button>`).join("")}</div>`;
   const V={
-    inicio:["Sistema",`<a class="card full" href="https://sinergox.xm.com.co/demand/real-demand/real-time-demand" target="_blank" rel="noopener" style="text-decoration:none;color:#fff;display:block;border-color:#38bdf8"><b class="t">⚡ Demanda en tiempo real</b><div class="mut" style="margin-top:6px">Abrir la gráfica oficial en Sinergox (XM) ›</div></a>`+ido("📄 IDO de ayer (XM)","Informe diario de operación. Al abrir, elige la fecha y toca Ver.")+kpi("Reserva hídrica",s.reserva,"%","#38bdf8",1)+kpi("Precio de bolsa",s.precio,"COP/kWh","#f59e0b")+kpi("Demanda SIN",s.demanda,"GWh","#22c55e",1)+kpi("Generación SIN",s.generacion,"GWh","#a855f7",1)+kpi("TEC1 generación",t.gen,"MWh","#38bdf8",0,true)],
-    mercado:["Mercado",kpi("Precio de bolsa (promedio diario)",s.precio,"COP/kWh","#f59e0b",0,true)+kpi("Demanda SIN",s.demanda,"GWh","#22c55e",1,true)+kpi("Reserva hídrica",s.reserva,"%","#38bdf8",1,true)],
+    inicio:["Sistema",`<a class="card full" href="https://sinergox.xm.com.co/demand/real-demand/real-time-demand" target="_blank" rel="noopener" style="text-decoration:none;color:#fff;display:block;border-color:#38bdf8"><b class="t">⚡ Demanda en tiempo real</b><div class="mut" style="margin-top:6px">Abrir la gráfica oficial en Sinergox (XM) ›</div></a>`+ido("📄 IDO de ayer (XM)","Informe diario de operación. Al abrir, elige la fecha y toca Ver.")+kpi("Nivel de embalse SIN",s.reserva,"%","#38bdf8",1,true)+kpi("Precio de bolsa",s.precio,"COP/kWh","#f59e0b")+kpi("Demanda SIN",s.demanda,"GWh","#22c55e",1)+kpi("Generación SIN",s.generacion,"GWh","#a855f7",1)+kpi("TEC1 generación",t.gen,"MWh","#38bdf8",0,true)],
+    mercado:["Mercado",kpi("Precio de bolsa (promedio diario)",s.precio,"COP/kWh","#f59e0b",0,true)+kpi("Demanda SIN",s.demanda,"GWh","#22c55e",1,true)+kpi("Nivel de embalse SIN",s.reserva,"%","#38bdf8",1,true)],
     tec1:["TERMOEMCALI (TEC1)",kpi("Generación real",t.gen,"MWh","#38bdf8",0,true)+kpi("Disponibilidad promedio",t.disp,"MW","#22c55e",1,true)+kpi("Programado",t.prog,"MWh","#a855f7")+kpi("Combustible líquido",t.liquido,"%","#f59e0b",1,false,sinCons(t.liquido,t))+kpi("Heat rate",t.heat,"BTU/kWh","#f59e0b",0,true,sinCons(t.heat,t))]
   };
   const foco=document.activeElement?.id==="fBusca";
